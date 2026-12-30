@@ -1,0 +1,7 @@
+{
+  "name": "District Heating Insights",
+  "filename": "district-heating-insights-card.js",
+  "content_in_root": true,
+  "render_readme": true,
+  "homeassistant": "2027.1.0"
+}

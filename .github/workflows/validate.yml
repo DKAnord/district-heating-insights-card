@@ -1,0 +1,31 @@
+name: Validate
+
+on: [push, pull_request, workflow_dispatch]
+
+jobs:
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa
+        with:
+          category: plugin
+
+  test:
+    name: Syntax, unit tests & PII check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax check
+        run: node --check district-heating-insights-card.js
+      - name: Validate hacs.json
+        run: |
+          node -e 'const h = JSON.parse(require("fs").readFileSync("hacs.json","utf8")); if (!/^\d{4}\.\d+\.\d+$/.test(h.homeassistant || "")) throw new Error("Invalid homeassistant version"); if (h.filename !== "district-heating-insights-card.js") throw new Error("Invalid filename");'
+      - name: Unit tests
+        run: node tests/card.test.mjs
+      - name: No private data
+        run: |
+          ! grep -rEn "192\.168\.|kredslob|mg_zs|bavnegardsvej|hasselager|56\.1149" --include="*.js" --include="*.mjs" --include="*.json" --include="*.md" .
