@@ -8,13 +8,13 @@
 (() => {
   const CARD_TAG = "district-heating-insights-card";
   const EDITOR_TAG = "district-heating-insights-card-editor";
-  const VERSION = "0.3.0";
+  const VERSION = "0.4.0";
   const DOCS_URL = "https://github.com/DKAnord/district-heating-insights-card";
   const CACHE_TTL_MS = 5 * 60 * 1000;
   const OPEN_METEO_CACHE_TTL_MS = 6 * 3600 * 1000;
   const OPEN_METEO_FAIL_TTL_MS = 30 * 60 * 1000;
   const OPEN_METEO_MAX_CACHE_ENTRIES = 6;
-  const OPEN_METEO_MAX_ROWS = 1000;
+  const OPEN_METEO_MAX_ROWS = 1200;
   const OPEN_METEO_TIMEOUT_MS = 7000;
   const OPEN_METEO_PREFIX = "dhi_om_v2:";
   const OPEN_METEO_CACHE = new Map();
@@ -63,7 +63,8 @@
     "outdoor_temp_mode", "location_entity", "outdoor_temp_entity",
     "supply_temp_entity", "return_temp_entity", "cooling_entity",
     "volume_entity", "power_entity", "return_temp_target",
-    "return_temp_limit", "min_cooling_dt", "statistic_id", "cost_statistic_id",
+    "return_temp_limit", "min_cooling_dt", "heated_area", "compact",
+    "statistic_id", "cost_statistic_id",
   ]);
   const WEATHER_PLATFORMS = new Set([
     "netatmo", "ecowitt", "ambient_station", "weatherflow",
@@ -203,6 +204,56 @@
       ed_err_thresholds: "Optimal return target should be ≤ high return limit.",
       ed_unit_tablist: "Display unit",
       ed_chart_tablist: "Secondary chart view",
+      tab_hourly: "24h Rhythm",
+      chart_hourly_title: "Average 24h rhythm",
+      daily_avg_lbl: "Avg",
+      exp_lbl: "exp.",
+      legend_exp: "Expected",
+      legend_peak: "Peak hour",
+      ins_title: "Insights & Trends",
+      ins_sub_weather: "weather-correlated",
+      ins_anom_title: "Unusual consumption spike",
+      ins_anom_body_sig: "{date}: {actual} vs ~{expected} expected for the weather (+{pct}%). Check radiator valves, drafts, or hot water draw.",
+      ins_anom_body_wd: "{date}: {actual} vs ~{expected} typical for this weekday (+{pct}%). Check settings or hot water draw.",
+      ins_sens_title: "+{val} {unit}/day per {deg} colder (R² {r2}%)",
+      ins_sens_body: "Over {n} days, 1{deg} colder adds ~{val} {unit}/day",
+      ins_sens_cost: " (~{cost}/day)",
+      ins_latest_cmp: "Latest day ({date}, {temp}): {actual} vs ~{expected} expected ({diff}).",
+      ins_dhw_summer: "Hot-water + idle baseline: ~{mo}/mo (~{day}/day in warm weather).",
+      ins_dhw_extrap: "Estimated hot-water + idle baseline: ~{mo}/mo (~{day}/day).",
+      ins_rhythm_title: "Daily rhythm",
+      ins_rhythm_body: "Peak hour is {peakHour} at {peakVal} {unit}/h, while the overnight floor is ~{minVal} {unit}/h ({minHour}).",
+      ins_ret_title: "Return temp & cooling",
+      ins_ret_ytd: "YTD average",
+      ins_ret_12m: "12-mo average",
+      ins_ret_live: "Current reading",
+      ins_ret_to_target: "{d} above optimal target ({t})",
+      ins_ret_at_target: "{d} below optimal target ({t})",
+      ins_ret_to_limit: "{d} below limit ({l})",
+      ins_ret_over_limit: "{d} above limit ({l})",
+      ins_ret_flow: "{s} → {r} = {dt} cooling.",
+      ins_ret_tip: "Tip: add return temp target/limit in the card editor for bonus/fee badges.",
+      ins_hdd_title: "Efficiency per degree day ({unit}/HDD)",
+      ins_hdd_yoy: "{curYear} is at {curVal} vs {prevVal} in {prevYear}:",
+      ins_hdd_single: "{curYear} stands at {curVal} ({days} days).",
+      ins_area_title: "Building intensity",
+      ins_area_body: "Projected {val} {unit}/{areaUnit}/yr",
+      ins_area_wk: " · heat loss {w} W/(m²·K)",
+      band_low_energy: "Low energy",
+      band_good: "Good",
+      band_average: "Average",
+      band_high: "High",
+      ins_tip_title: "Suggested next step",
+      ins_tip_outdoor_ready: "No local outdoor history found in local-only mode. Switch Outdoor temperature source to Auto in the card editor (uses ~1 km rounded weather for {loc}) — or select a local sensor — to unlock W/K heat loss, expected-vs-actual checks, and multi-year HDD trends.",
+      ins_tip_outdoor_noloc: "No local outdoor temperature history found. Add a local outdoor sensor with long-term statistics, or set your Home location in HA and switch Outdoor temperature source to Auto in the card editor.",
+      ins_tip_outdoor_auto: "Could not load outdoor temperature history yet. Pick a local sensor or zone.*/weather.* entity in the card editor to unlock heat loss (W/K) and degree-day trends.",
+      ins_tip_cost: "Link a variable cost sensor or fixed fee under Settings → Dashboards → Energy → Heat to unlock annual cost forecasts and cost-per-degree estimates.",
+      ed_heated_area: "Heated floor area (optional)",
+      ed_help_area: "Enables annual intensity ({unit}/{areaUnit}/yr) and W/(m²·K) in Insights & Trends.",
+      ed_compact: "Insights section layout",
+      ed_compact_std: "Expanded (default)",
+      ed_compact_col: "Collapsed (compact)",
+      more_info_hint: "Open details",
     },
     da: {
       title: "Fjernvarme-indsigter",
@@ -319,6 +370,56 @@
       ed_err_thresholds: "Optimal returgrænse bør være ≤ høj returgrænse.",
       ed_unit_tablist: "Visningsenhed",
       ed_chart_tablist: "Sekundær diagramvisning",
+      tab_hourly: "24t Døgnrytme",
+      chart_hourly_title: "Gennemsnitlig døgnrytme (24t)",
+      daily_avg_lbl: "Snit",
+      exp_lbl: "forv.",
+      legend_exp: "Forventet",
+      legend_peak: "Spidstime",
+      ins_title: "Indsigter & Udvikling",
+      ins_sub_weather: "vejrkorreleret",
+      ins_anom_title: "Usædvanligt højt forbrug",
+      ins_anom_body_sig: "{date}: {actual} mod ~{expected} forventet for vejret (+{pct}%). Tjek termostater, træk eller varmtvandsforbrug.",
+      ins_anom_body_wd: "{date}: {actual} mod ~{expected} typisk for denne ugedag (+{pct}%). Tjek indstillinger eller varmt vand.",
+      ins_sens_title: "+{val} {unit}/dag pr. {deg} koldere (R² {r2}%)",
+      ins_sens_body: "Over {n} dage koster 1{deg} koldere udetemp ~{val} {unit}/dag",
+      ins_sens_cost: " (~{cost}/dag)",
+      ins_latest_cmp: "Seneste døgn ({date}, {temp}): {actual} mod ~{expected} forventet ({diff}).",
+      ins_dhw_summer: "Grundlast til varmt brugsvand + tomgang: ~{mo}/md (~{day}/dag om sommeren).",
+      ins_dhw_extrap: "Estimeret grundlast til varmt vand + tomgang: ~{mo}/md (~{day}/dag).",
+      ins_rhythm_title: "Døgnrytme",
+      ins_rhythm_body: "Højeste spidstime er kl. {peakHour} med {peakVal} {unit}/t, mens bundniveauet ligger på ~{minVal} {unit}/t ({minHour}).",
+      ins_ret_title: "Returtemperatur & Afkøling",
+      ins_ret_ytd: "Aktuelt årssnit",
+      ins_ret_12m: "12-mdr. snit",
+      ins_ret_live: "Aktuel måling",
+      ins_ret_to_target: "{d} fra optimal grænse under {t}",
+      ins_ret_at_target: "{d} under optimal grænse ({t})",
+      ins_ret_to_limit: "{d} under gebyrgrænse ({l})",
+      ins_ret_over_limit: "{d} over gebyrgrænse ({l})",
+      ins_ret_flow: "{s} → {r} = afkøling {dt}.",
+      ins_ret_tip: "Tip: angiv returgrænser i kort-editoren for bonus-/gebyrmærker.",
+      ins_hdd_title: "Effektivitet pr. graddag ({unit}/HDD)",
+      ins_hdd_yoy: "{curYear} ligger på {curVal} mod {prevVal} i {prevYear}:",
+      ins_hdd_single: "{curYear} ligger på {curVal} ({days} dage).",
+      ins_area_title: "Bygningsintensitet",
+      ins_area_body: "Prognose {val} {unit}/{areaUnit}/år",
+      ins_area_wk: " · varmetab {w} W/(m²·K)",
+      band_low_energy: "Lavenergi",
+      band_good: "God",
+      band_average: "Gennemsnit",
+      band_high: "Høj",
+      ins_tip_title: "Foreslået næste trin",
+      ins_tip_outdoor_ready: "Ingen lokal udetemp-historik fundet i offline-tilstand. Skift Udetemperatur-kilde til Auto i kort-editoren (bruger ~1 km afrundet vejr for {loc}) — eller vælg en lokal sensor — for at låse varmetab (W/K), forventet-mod-faktisk og flerårig HDD op.",
+      ins_tip_outdoor_noloc: "Ingen lokal udetemp-historik fundet. Tilføj en lokal udesensor med langtidshistorik, eller opsæt Hjem-lokation i HA og vælg Auto i editoren.",
+      ins_tip_outdoor_auto: "Kunne ikke hente udetemp-historik endnu. Vælg en lokal sensor eller zone.*/weather.* i kort-editoren for varmetab (W/K) og graddage.",
+      ins_tip_cost: "Tilknyt en prissensor eller fast bidrag under Indstillinger → Dashboards → Energi → Varme for årsprognose og kr./grad-estimat.",
+      ed_heated_area: "Opvarmet areal (valgfri)",
+      ed_help_area: "Aktiverer årsintensitet ({unit}/{areaUnit}/år) og W/(m²·K) under Indsigter.",
+      ed_compact: "Indsigter-visning",
+      ed_compact_std: "Udvidet (standard)",
+      ed_compact_col: "Sammenklappet (kompakt)",
+      more_info_hint: "Åbn detaljer",
     },
     de: {
       title: "Fernwärme-Einblicke",
@@ -435,6 +536,56 @@
       ed_err_thresholds: "Zielwert sollte ≤ Grenzwert sein.",
       ed_unit_tablist: "Anzeigeeinheit",
       ed_chart_tablist: "Zweite Diagrammansicht",
+      tab_hourly: "24h Rhythmus",
+      chart_hourly_title: "Durchschnittlicher 24h-Rhythmus",
+      daily_avg_lbl: "Ø",
+      exp_lbl: "erw.",
+      legend_exp: "Erwartet",
+      legend_peak: "Spitzenstunde",
+      ins_title: "Einblicke & Entwicklung",
+      ins_sub_weather: "wetterkorreliert",
+      ins_anom_title: "Ungewöhnliche Verbrauchsspitze",
+      ins_anom_body_sig: "{date}: {actual} statt ~{expected} wetterbereinigt erwartet (+{pct}%). Ventile, Zugluft oder Warmwasser prüfen.",
+      ins_anom_body_wd: "{date}: {actual} statt ~{expected} üblich für diesen Wochentag (+{pct}%). Einstellungen oder Warmwasser prüfen.",
+      ins_sens_title: "+{val} {unit}/Tag je {deg} kälter (R² {r2}%)",
+      ins_sens_body: "Über {n} Tage kostet 1{deg} kälter ~{val} {unit}/Tag",
+      ins_sens_cost: " (~{cost}/Tag)",
+      ins_latest_cmp: "Letzter Tag ({date}, {temp}): {actual} vs. ~{expected} erwartet ({diff}).",
+      ins_dhw_summer: "Warmwasser- + Leerlaufbasis: ~{mo}/Mon. (~{day}/Tag im Sommer).",
+      ins_dhw_extrap: "Geschätzte Warmwasser- + Leerlaufbasis: ~{mo}/Mon. (~{day}/Tag).",
+      ins_rhythm_title: "Tagesrhythmus",
+      ins_rhythm_body: "Spitzenstunde ist {peakHour} mit {peakVal} {unit}/h, das Nachtniveau liegt bei ~{minVal} {unit}/h ({minHour}).",
+      ins_ret_title: "Rücklauf & Spreizung",
+      ins_ret_ytd: "Jahresmittel",
+      ins_ret_12m: "12-Mon.-Ø",
+      ins_ret_live: "Aktueller Messwert",
+      ins_ret_to_target: "{d} über Zielwert ({t})",
+      ins_ret_at_target: "{d} unter Zielwert ({t})",
+      ins_ret_to_limit: "{d} unter Grenzwert ({l})",
+      ins_ret_over_limit: "{d} über Grenzwert ({l})",
+      ins_ret_flow: "{s} → {r} = {dt} Spreizung.",
+      ins_ret_tip: "Tipp: Rücklauf-Ziel/Grenzwert im Editor ergänzen für Status-Badges.",
+      ins_hdd_title: "Effizienz pro Heizgradtag ({unit}/HDD)",
+      ins_hdd_yoy: "{curYear} liegt bei {curVal} gegenüber {prevVal} in {prevYear}:",
+      ins_hdd_single: "{curYear} liegt bei {curVal} ({days} Tage).",
+      ins_area_title: "Gebäudekennwert",
+      ins_area_body: "Prognose {val} {unit}/{areaUnit}/Jahr",
+      ins_area_wk: " · Wärmeverlust {w} W/(m²·K)",
+      band_low_energy: "Niedrigenergie",
+      band_good: "Gut",
+      band_average: "Durchschnitt",
+      band_high: "Hoch",
+      ins_tip_title: "Empfohlener nächster Schritt",
+      ins_tip_outdoor_ready: "Kein lokaler Außenverlauf im Offline-Modus gefunden. Außentemperatur-Quelle im Editor auf Auto stellen (~1 km Wetter für {loc}) — oder lokalen Sensor wählen — für W/K, Soll-Ist und Mehrjahres-HDD.",
+      ins_tip_outdoor_noloc: "Kein lokaler Außenverlauf gefunden. Lokalen Außensensor mit Langzeitstatistik anlegen oder HA-Standort setzen und Auto im Editor aktivieren.",
+      ins_tip_outdoor_auto: "Noch kein Außenverlauf verfügbar. Lokalen Sensor oder zone.*/weather.* im Editor auswählen.",
+      ins_tip_cost: "Kostensensor oder Grundgebühr unter Einstellungen → Dashboards → Energie → Wärme verknüpfen für Kostenprognosen.",
+      ed_heated_area: "Beheizte Fläche (optional)",
+      ed_help_area: "Aktiviert {unit}/{areaUnit}/Jahr und W/(m²·K) unter Einblicke.",
+      ed_compact: "Einblicke-Ansicht",
+      ed_compact_std: "Erweitert (Standard)",
+      ed_compact_col: "Eingeklappt (kompakt)",
+      more_info_hint: "Details öffnen",
     },
     nl: {
       title: "Stadsverwarming Inzichten",
@@ -551,6 +702,56 @@
       ed_err_thresholds: "Optimale retourgrens hoort ≤ hoge grens te zijn.",
       ed_unit_tablist: "Weergave-eenheid",
       ed_chart_tablist: "Tweede grafiekweergave",
+      tab_hourly: "24u Ritme",
+      chart_hourly_title: "Gemiddeld 24u-ritme",
+      daily_avg_lbl: "Gem.",
+      exp_lbl: "verw.",
+      legend_exp: "Verwacht",
+      legend_peak: "Piekuur",
+      ins_title: "Inzichten & Trends",
+      ins_sub_weather: "weergecorreleerd",
+      ins_anom_title: "Ongewone verbruikspiek",
+      ins_anom_body_sig: "{date}: {actual} tegen ~{expected} verwacht bij dit weer (+{pct}%). Controleer kranen, tocht of warm water.",
+      ins_anom_body_wd: "{date}: {actual} tegen ~{expected} gebruikelijk voor deze weekdag (+{pct}%). Controleer instellingen of warm water.",
+      ins_sens_title: "+{val} {unit}/dag per {deg} kouder (R² {r2}%)",
+      ins_sens_body: "Over {n} dagen kost 1{deg} kouder ~{val} {unit}/dag",
+      ins_sens_cost: " (~{cost}/dag)",
+      ins_latest_cmp: "Laatste dag ({date}, {temp}): {actual} vs. ~{expected} verwacht ({diff}).",
+      ins_dhw_summer: "Basis voor warm water + verlies: ~{mo}/mnd (~{day}/dag in warm weer).",
+      ins_dhw_extrap: "Geschatte warmwater-basis: ~{mo}/mnd (~{day}/dag).",
+      ins_rhythm_title: "Dagritme",
+      ins_rhythm_body: "Piekuur is {peakHour} met {peakVal} {unit}/u; het nachtniveau ligt op ~{minVal} {unit}/u ({minHour}).",
+      ins_ret_title: "Retourtemp. & Afkoeling",
+      ins_ret_ytd: "Jaargemiddelde",
+      ins_ret_12m: "12-mnd gem.",
+      ins_ret_live: "Huidige meting",
+      ins_ret_to_target: "{d} boven optimaal doel ({t})",
+      ins_ret_at_target: "{d} onder optimaal doel ({t})",
+      ins_ret_to_limit: "{d} onder limiet ({l})",
+      ins_ret_over_limit: "{d} boven limiet ({l})",
+      ins_ret_flow: "{s} → {r} = {dt} afkoeling.",
+      ins_ret_tip: "Tip: voeg retourdoel/-limiet toe in de editor voor statusbadges.",
+      ins_hdd_title: "Efficiëntie per graaddag ({unit}/HDD)",
+      ins_hdd_yoy: "{curYear} staat op {curVal} tegen {prevVal} in {prevYear}:",
+      ins_hdd_single: "{curYear} staat op {curVal} ({days} dagen).",
+      ins_area_title: "Gebouwintensiteit",
+      ins_area_body: "Prognose {val} {unit}/{areaUnit}/jr",
+      ins_area_wk: " · warmteverlies {w} W/(m²·K)",
+      band_low_energy: "Laag energie",
+      band_good: "Goed",
+      band_average: "Gemiddeld",
+      band_high: "Hoog",
+      ins_tip_title: "Voorgestelde volgende stap",
+      ins_tip_outdoor_ready: "Geen lokale buitenhistorie gevonden in offline modus. Zet Buitentemperatuur-bron op Auto in de editor (~1 km weer voor {loc}) — of kies een lokale sensor — voor W/K, verwacht-vs-werkelijk en meerjarige HDD.",
+      ins_tip_outdoor_noloc: "Geen lokale buitenhistorie gevonden. Voeg een lokale buitensensor met langetermijnstatistieken toe of stel de HA-locatie in en kies Auto.",
+      ins_tip_outdoor_auto: "Nog geen buitenhistorie geladen. Kies een lokale sensor of zone.*/weather.* in de editor.",
+      ins_tip_cost: "Koppel een kostensensor of vaste kosten onder Instellingen → Dashboards → Energie → Warmte voor kostenprognoses.",
+      ed_heated_area: "Verwarmd oppervlak (optioneel)",
+      ed_help_area: "Toont {unit}/{areaUnit}/jr en W/(m²·K) bij Inzichten.",
+      ed_compact: "Weergave inzichten",
+      ed_compact_std: "Uitgeklapt (standaard)",
+      ed_compact_col: "Ingeklapt (compact)",
+      more_info_hint: "Details openen",
     },
     sv: {
       title: "Fjärrvärme-insikter",
@@ -667,6 +868,56 @@
       ed_err_thresholds: "Returmålet bör vara ≤ övre gränsen.",
       ed_unit_tablist: "Visningsenhet",
       ed_chart_tablist: "Sekundär diagramvy",
+      tab_hourly: "24t Dygnsrytm",
+      chart_hourly_title: "Genomsnittlig dygnsrytm (24t)",
+      daily_avg_lbl: "Snitt",
+      exp_lbl: "förv.",
+      legend_exp: "Förväntat",
+      legend_peak: "Topptimme",
+      ins_title: "Insikter & Trender",
+      ins_sub_weather: "väderkorrelerad",
+      ins_anom_title: "Ovanligt hög förbrukning",
+      ins_anom_body_sig: "{date}: {actual} mot ~{expected} förväntat för vädret (+{pct}%). Kontrollera termostater, drag eller varmvatten.",
+      ins_anom_body_wd: "{date}: {actual} mot ~{expected} typiskt för veckodagen (+{pct}%). Kontrollera inställningar eller varmvatten.",
+      ins_sens_title: "+{val} {unit}/dag per {deg} kallare (R² {r2}%)",
+      ins_sens_body: "Under {n} dagar lägger 1{deg} kallare till ~{val} {unit}/dag",
+      ins_sens_cost: " (~{cost}/dag)",
+      ins_latest_cmp: "Senaste dygn ({date}, {temp}): {actual} mot ~{expected} förväntat ({diff}).",
+      ins_dhw_summer: "Baslast varmvatten + tomgång: ~{mo}/mån (~{day}/dag på sommaren).",
+      ins_dhw_extrap: "Uppskattad varmvattenbas: ~{mo}/mån (~{day}/dag).",
+      ins_rhythm_title: "Dygnsrytm",
+      ins_rhythm_body: "Topptimme är kl. {peakHour} med {peakVal} {unit}/t, medan nattnivån ligger runt ~{minVal} {unit}/t ({minHour}).",
+      ins_ret_title: "Returtemp. & Avkylning",
+      ins_ret_ytd: "Årssnitt",
+      ins_ret_12m: "12-mån snitt",
+      ins_ret_live: "Aktuellt värde",
+      ins_ret_to_target: "{d} över optimalt mål ({t})",
+      ins_ret_at_target: "{d} under optimalt mål ({t})",
+      ins_ret_to_limit: "{d} under gräns ({l})",
+      ins_ret_over_limit: "{d} över gräns ({l})",
+      ins_ret_flow: "{s} → {r} = {dt} avkylning.",
+      ins_ret_tip: "Tips: ange returmål/gräns i editorn för statusmärken.",
+      ins_hdd_title: "Effektivitet per graddag ({unit}/HDD)",
+      ins_hdd_yoy: "{curYear} ligger på {curVal} mot {prevVal} under {prevYear}:",
+      ins_hdd_single: "{curYear} ligger på {curVal} ({days} dagar).",
+      ins_area_title: "Byggnadsintensitet",
+      ins_area_body: "Prognos {val} {unit}/{areaUnit}/år",
+      ins_area_wk: " · värmeförlust {w} W/(m²·K)",
+      band_low_energy: "Lågenergi",
+      band_good: "Bra",
+      band_average: "Medel",
+      band_high: "Hög",
+      ins_tip_title: "Föreslaget nästa steg",
+      ins_tip_outdoor_ready: "Ingen lokal utehistorik hittades i offline-läge. Byt Utetemperaturläge till Auto i editorn (~1 km väder för {loc}) — eller välj en lokal sensor — för W/K, förväntat-mot-faktiskt och flerårig HDD.",
+      ins_tip_outdoor_noloc: "Ingen lokal utehistorik hittades. Lägg till en lokal utegivare med långtidshistorik eller ange hemplats i HA och välj Auto.",
+      ins_tip_outdoor_auto: "Ingen utehistorik hämtad ännu. Välj en lokal sensor eller zone.*/weather.* i editorn.",
+      ins_tip_cost: "Koppla en kostnadssensor eller fast avgift under Inställningar → Dashboards → Energi → Värme för kostnadsprognoser.",
+      ed_heated_area: "Uppvärmd yta (valfri)",
+      ed_help_area: "Visar {unit}/{areaUnit}/år och W/(m²·K) under Insikter.",
+      ed_compact: "Insikter-layout",
+      ed_compact_std: "Utfälld (standard)",
+      ed_compact_col: "Ihopfälld (kompakt)",
+      more_info_hint: "Öppna detaljer",
     },
   };
 
@@ -774,6 +1025,18 @@
 
   const detectTempUnit = (hass) =>
     hass?.config?.unit_system?.temperature === "°F" ? "°F" : "°C";
+
+  const detectAreaUnit = (hass) =>
+    hass?.config?.unit_system?.length === "mi" || detectTempUnit(hass) === "°F" ? "ft²" : "m²";
+
+  const openMoreInfo = (host, entityId) => {
+    if (!entityId || typeof host?.dispatchEvent !== "function" || typeof CustomEvent !== "function") return;
+    host.dispatchEvent(new CustomEvent("hass-more-info", {
+      bubbles: true,
+      composed: true,
+      detail: { entityId },
+    }));
+  };
 
   // --- Adaptive Outdoor Temperature Classification ---
   const classifyOutdoorCandidate = (sid, stateObj, entityReg, meta) => {
@@ -1594,13 +1857,34 @@
       }));
   };
 
-  const computeEnergySignature = (dailyRows, hddBase = DEFAULT_HDD_BASE) => {
+  const attachDailyVolume = (dailyRows, statsMap, volumeSumEid, tz) => {
+    const rows = Array.isArray(dailyRows) ? dailyRows : [];
+    if (!volumeSumEid || !statsMap || !hasOwn(statsMap, volumeSumEid) || !Array.isArray(statsMap[volumeSumEid])) {
+      return rows;
+    }
+    const volMap = new Map();
+    for (const pt of statsMap[volumeSumEid]) {
+      if (!pt || typeof pt !== "object") continue;
+      const ms = toMs(pt.start);
+      const chg = fin(pt.change);
+      if (!Number.isFinite(ms) || chg === null || chg < 0) continue;
+      const k = fmtDateKey(ms, tz, "day");
+      volMap.set(k, (volMap.get(k) || 0) + chg);
+    }
+    return rows.map((r) => ({ ...r, vol: volMap.has(r.key) ? volMap.get(r.key) : null }));
+  };
+
+  const computeEnergySignature = (dailyRows, hddBase = DEFAULT_HDD_BASE, allDailyRows = null) => {
     const base = Number.isFinite(hddBase) ? hddBase : DEFAULT_HDD_BASE;
     const valid = (dailyRows || []).filter(
       (r) => fin(r.kwh) !== null && r.kwh > 0 && fin(r.temp) !== null
     );
     const heating = valid.filter((r) => r.temp < base);
     const warm = valid.filter((r) => r.temp >= base);
+    const allValid = Array.isArray(allDailyRows) && allDailyRows.length
+      ? allDailyRows.filter((r) => fin(r.kwh) !== null && r.kwh > 0 && fin(r.temp) !== null)
+      : valid;
+    const allWarm = allValid.filter((r) => r.temp >= base);
 
     let slope = null;
     let intercept = null;
@@ -1642,13 +1926,23 @@
       }
     }
 
-    let dhwBaseloadKwhDay = null;
-    if (warm.length >= 3) {
-      const sorted = warm.map((p) => p.kwh).sort((a, b) => a - b);
+    const medianOf = (arr) => {
+      const sorted = arr.slice().sort((a, b) => a - b);
       const mid = Math.floor(sorted.length / 2);
-      dhwBaseloadKwhDay = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+      return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    };
+
+    let dhwBaseloadKwhDay = null;
+    let dhwSource = null;
+    if (allWarm.length >= 3) {
+      dhwBaseloadKwhDay = medianOf(allWarm.map((p) => p.kwh));
+      dhwSource = "summer";
+    } else if (warm.length >= 3) {
+      dhwBaseloadKwhDay = medianOf(warm.map((p) => p.kwh));
+      dhwSource = "summer";
     } else if (slope !== null && intercept !== null && slope < 0 && tempSpan >= 4 && heating.length >= 10) {
       dhwBaseloadKwhDay = Math.max(0, intercept + slope * base);
+      dhwSource = "extrapolated";
     }
 
     let reason = "ok";
@@ -1658,15 +1952,56 @@
     else if (r2 === null || r2 < 0.35 || heatLossWPerK === null || heatLossWPerK <= 0) reason = "low_r2";
 
     const reliable = reason === "ok";
+    const predictKwh = (tempC) => {
+      const tVal = fin(tempC);
+      if (!reliable || tVal === null || slope === null || intercept === null) return null;
+      const lin = intercept + slope * tVal;
+      if (dhwBaseloadKwhDay !== null) return Math.max(dhwBaseloadKwhDay, lin);
+      return Math.max(0, intercept + slope * Math.min(tVal, base));
+    };
+
     let fitLine = null;
+    let kneeTempC = null;
+    let fitPolyline = null;
     if (reliable && slope !== null && intercept !== null) {
-      const temps = heating.map((p) => p.temp);
-      const x1 = Math.min(...temps);
-      const x2 = Math.min(base, Math.max(...temps));
+      const hTemps = heating.map((p) => p.temp);
+      const x1 = Math.min(...hTemps);
+      const x2 = Math.min(base, Math.max(...hTemps));
       fitLine = [
         { x: x1, y: Math.max(0, intercept + slope * x1) },
         { x: x2, y: Math.max(0, intercept + slope * x2) },
       ];
+      const allMaxX = Math.max(...valid.map((p) => p.temp));
+      if (dhwBaseloadKwhDay !== null && slope < 0) {
+        const rawKnee = (dhwBaseloadKwhDay - intercept) / slope;
+        kneeTempC = Math.max(x1, Math.min(allMaxX, rawKnee));
+        fitPolyline = [
+          { x: x1, y: Math.max(dhwBaseloadKwhDay, intercept + slope * x1) },
+          { x: kneeTempC, y: dhwBaseloadKwhDay },
+        ];
+        if (allMaxX > kneeTempC + 0.1) {
+          fitPolyline.push({ x: allMaxX, y: dhwBaseloadKwhDay });
+        }
+      } else {
+        fitPolyline = fitLine.slice();
+      }
+    }
+
+    let latestDayCheck = null;
+    if (reliable && valid.length > 0) {
+      const last = valid[valid.length - 1];
+      const expectedKwh = predictKwh(last.temp);
+      if (expectedKwh !== null && expectedKwh > 0) {
+        const diffKwh = last.kwh - expectedKwh;
+        latestDayCheck = {
+          key: last.key,
+          temp: last.temp,
+          actualKwh: last.kwh,
+          expectedKwh,
+          diffKwh,
+          diffPct: (diffKwh / expectedKwh) * 100,
+        };
+      }
     }
 
     return {
@@ -1682,9 +2017,299 @@
       kwhPerDegC,
       heatLossWPerK,
       dhwBaseloadKwhDay,
+      dhwSource,
+      kneeTempC,
       fitLine,
+      fitPolyline,
+      predictKwh,
+      latestDayCheck,
       points: valid.map((p) => ({ key: p.key, temp: p.temp, kwh: p.kwh, isHeating: p.temp < base })),
     };
+  };
+
+  const detectAbnormalDay = (dailyRows, sig) => {
+    const empty = { abnormal: false, method: "none", date: null, actualKwh: null, expectedKwh: null, excessKwh: null, pctOver: null };
+    const positive = (dailyRows || []).filter((r) => fin(r.kwh) !== null && r.kwh > 0);
+    if (positive.length < 5) return empty;
+    const latest = positive[positive.length - 1];
+    const prior = positive.slice(0, -1);
+
+    // Weather-adjusted residual check
+    if (sig?.reliable && typeof sig.predictKwh === "function" && fin(latest.temp) !== null) {
+      const priorTemp = prior.filter((r) => fin(r.temp) !== null);
+      if (priorTemp.length >= 14) {
+        const expected = sig.predictKwh(latest.temp);
+        if (expected !== null && expected > 0) {
+          let sumSq = 0;
+          let count = 0;
+          for (const r of priorTemp) {
+            const p = sig.predictKwh(r.temp);
+            if (p !== null) {
+              const err = r.kwh - p;
+              sumSq += err * err;
+              count += 1;
+            }
+          }
+          if (count >= 14) {
+            const sigma = Math.sqrt(sumSq / count);
+            const excess = latest.kwh - expected;
+            const threshold = Math.max(expected * 1.5, expected + 2 * sigma);
+            const abnormal = latest.kwh > threshold && excess >= 5;
+            return {
+              abnormal,
+              method: "signature",
+              date: latest.key,
+              actualKwh: latest.kwh,
+              expectedKwh: expected,
+              excessKwh: excess,
+              pctOver: (excess / expected) * 100,
+            };
+          }
+        }
+      }
+    }
+
+    // Same-weekday 8-week fallback when outdoor temp is unavailable
+    const latestMs = parseYmdUtc(latest.key);
+    if (!Number.isFinite(latestMs)) return empty;
+    const latestDow = new Date(latestMs).getUTCDay();
+    const peers = prior.filter((r) => {
+      const ms = parseYmdUtc(r.key);
+      if (!Number.isFinite(ms)) return false;
+      const ageDays = Math.round((latestMs - ms) / 86400000);
+      return ageDays > 0 && ageDays <= 56 && new Date(ms).getUTCDay() === latestDow;
+    });
+    if (peers.length < 4) return empty;
+    const mean = peers.reduce((s, r) => s + r.kwh, 0) / peers.length;
+    if (mean <= 0) return empty;
+    const variance = peers.reduce((s, r) => s + (r.kwh - mean) ** 2, 0) / peers.length;
+    const sigma = Math.sqrt(variance);
+    const excess = latest.kwh - mean;
+    const threshold = Math.max(mean * 1.5, mean + 2 * sigma);
+    const abnormal = latest.kwh > threshold && excess >= 5;
+    return {
+      abnormal,
+      method: "weekday",
+      date: latest.key,
+      actualKwh: latest.kwh,
+      expectedKwh: mean,
+      excessKwh: excess,
+      pctOver: (excess / mean) * 100,
+    };
+  };
+
+  const computeHourlyProfile = (hourlyStatsMap, energyIds, returnTempId, tz) => {
+    const empty = { available: false, daysUsed: 0, hoursWithData: 0, hours: [], peakHour: null, peakKwh: null, minHour: null, minKwh: null, peakHours: [], hasReturnTemp: false };
+    if (!hourlyStatsMap || typeof hourlyStatsMap !== "object") return empty;
+    const zone = tz || "UTC";
+    const todayKey = fmtDateKey(Date.now(), zone, "day");
+    let dtf;
+    try {
+      dtf = new Intl.DateTimeFormat("en-CA", {
+        timeZone: zone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        hourCycle: "h23",
+      });
+    } catch (_) {
+      dtf = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "UTC",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        hourCycle: "h23",
+      });
+    }
+    const splitLocal = (ms) => {
+      const parts = dtf.formatToParts(new Date(ms));
+      const m = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+      const hRaw = Number(m.hour);
+      const hour = hRaw === 24 ? 0 : (Number.isFinite(hRaw) && hRaw >= 0 && hRaw <= 23 ? hRaw : NaN);
+      return { day: `${m.year}-${m.month}-${m.day}`, hour };
+    };
+
+    // Merge energy per (day, hour) across deduplicated energyIds
+    const cellEnergy = new Map();
+    const daysSet = new Set();
+    for (const sid of new Set(energyIds || [])) {
+      const pts = hasOwn(hourlyStatsMap, sid) && Array.isArray(hourlyStatsMap[sid]) ? hourlyStatsMap[sid] : [];
+      for (const pt of pts) {
+        if (!pt || typeof pt !== "object") continue;
+        const ms = toMs(pt.start);
+        const chg = fin(pt.change);
+        if (!Number.isFinite(ms) || chg === null || chg < 0) continue;
+        const { day, hour } = splitLocal(ms);
+        if (!Number.isFinite(hour) || day >= todayKey) continue;
+        const ck = `${day}|${hour}`;
+        const prev = cellEnergy.get(ck);
+        cellEnergy.set(ck, { day, hour, kwh: (prev?.kwh || 0) + chg });
+        daysSet.add(day);
+      }
+    }
+
+    const hourSums = Array.from({ length: 24 }, () => ({ sum: 0, n: 0, retSum: 0, retN: 0 }));
+    for (const cell of cellEnergy.values()) {
+      hourSums[cell.hour].sum += cell.kwh;
+      hourSums[cell.hour].n += 1;
+    }
+
+    if (returnTempId && hasOwn(hourlyStatsMap, returnTempId) && Array.isArray(hourlyStatsMap[returnTempId])) {
+      for (const pt of hourlyStatsMap[returnTempId]) {
+        if (!pt || typeof pt !== "object") continue;
+        const ms = toMs(pt.start);
+        const mean = fin(pt.mean);
+        if (!Number.isFinite(ms) || mean === null) continue;
+        const { day, hour } = splitLocal(ms);
+        if (!Number.isFinite(hour) || day >= todayKey) continue;
+        hourSums[hour].retSum += mean;
+        hourSums[hour].retN += 1;
+      }
+    }
+
+    const hours = hourSums.map((h, hour) => ({
+      hour,
+      kwh: h.n > 0 ? h.sum / h.n : null,
+      returnTempC: h.retN > 0 ? h.retSum / h.retN : null,
+      samples: h.n,
+    }));
+    const populated = hours.filter((h) => h.kwh !== null);
+    const hoursWithData = populated.length;
+    const daysUsed = daysSet.size;
+    if (!populated.length) return empty;
+
+    let peak = populated[0];
+    let min = populated[0];
+    for (const h of populated) {
+      if (h.kwh > peak.kwh) peak = h;
+      if (h.kwh < min.kwh) min = h;
+    }
+    const peakHours = populated
+      .filter((h) => peak.kwh > 0 && h.kwh >= peak.kwh * 0.9)
+      .sort((a, b) => b.kwh - a.kwh)
+      .slice(0, 4)
+      .map((h) => h.hour);
+    const hasReturnTemp = hours.filter((h) => h.returnTempC !== null).length >= 6;
+    const available = daysUsed >= 3
+      && hoursWithData >= 12
+      && peak.kwh > 0
+      && (min.kwh <= 0 || peak.kwh > min.kwh * 1.08);
+
+    return {
+      available,
+      daysUsed,
+      hoursWithData,
+      hours,
+      peakHour: peak.hour,
+      peakKwh: peak.kwh,
+      minHour: min.hour,
+      minKwh: min.kwh,
+      peakHours,
+      hasReturnTemp,
+    };
+  };
+
+  const computeMultiYearHdd = (allDailyRows, hddBase = DEFAULT_HDD_BASE) => {
+    const base = Number.isFinite(hddBase) ? hddBase : DEFAULT_HDD_BASE;
+    const byYear = new Map();
+    for (const r of allDailyRows || []) {
+      if (fin(r.kwh) === null || r.kwh <= 0 || fin(r.temp) === null) continue;
+      const year = String(r.key || "").slice(0, 4);
+      if (!/^\d{4}$/.test(year)) continue;
+      const cur = byYear.get(year) || { year, days: 0, kwh: 0, hdd: 0 };
+      cur.days += 1;
+      cur.kwh += r.kwh;
+      cur.hdd += Math.max(0, base - r.temp);
+      byYear.set(year, cur);
+    }
+    return [...byYear.values()]
+      .filter((y) => y.days >= 20 && y.hdd >= 100)
+      .sort((a, b) => a.year.localeCompare(b.year))
+      .slice(-4)
+      .map((y) => ({
+        year: y.year,
+        days: y.days,
+        kwh: y.kwh,
+        hdd: y.hdd,
+        kwhPerHdd: y.kwh / y.hdd,
+      }));
+  };
+
+  const computeImpliedUnitPrice = (dailyRows, monthlyRows) => {
+    const dPool = (dailyRows || []).slice(-90).filter((r) => fin(r.kwh) !== null && r.kwh > 0 && fin(r.cost) !== null);
+    if (dPool.length >= 5) {
+      const sumKwh = dPool.reduce((s, r) => s + r.kwh, 0);
+      const sumCost = dPool.reduce((s, r) => s + r.cost, 0);
+      if (sumKwh > 0 && sumCost > 0) return sumCost / sumKwh;
+    }
+    const mPool = (monthlyRows || []).slice(-12).filter((r) => fin(r.kwh) !== null && r.kwh > 0 && fin(r.cost) !== null);
+    if (mPool.length >= 1) {
+      const sumKwh = mPool.reduce((s, r) => s + r.kwh, 0);
+      const sumCost = mPool.reduce((s, r) => s + r.cost, 0);
+      if (sumKwh > 0 && sumCost > 0) return sumCost / sumKwh;
+    }
+    return null;
+  };
+
+  const computeHydronicHistory = (monthlyStatsMap, supplyEid, returnEid, tz) => {
+    const empty = { supplyAvgC: null, returnAvgC: null, dtAvgC: null, monthsUsed: 0, periodLabel: "none" };
+    if (!monthlyStatsMap || typeof monthlyStatsMap !== "object") return empty;
+    const zone = tz || "UTC";
+    const curYear = fmtDateKey(Date.now(), zone, "month").slice(0, 4);
+    const readSeries = (sid) => {
+      if (!sid || !hasOwn(monthlyStatsMap, sid) || !Array.isArray(monthlyStatsMap[sid])) return [];
+      const out = [];
+      for (const pt of monthlyStatsMap[sid]) {
+        if (!pt || typeof pt !== "object") continue;
+        const ms = toMs(pt.start);
+        const mean = fin(pt.mean);
+        if (!Number.isFinite(ms) || mean === null) continue;
+        out.push({ ym: fmtDateKey(ms, zone, "month"), mean });
+      }
+      return out.sort((a, b) => a.ym.localeCompare(b.ym));
+    };
+    const supPts = readSeries(supplyEid);
+    const retPts = readSeries(returnEid);
+    if (!supPts.length && !retPts.length) return empty;
+
+    const avgOf = (arr) => (arr.length ? arr.reduce((s, p) => s + p.mean, 0) / arr.length : null);
+    const supYtd = supPts.filter((p) => p.ym.startsWith(curYear));
+    const retYtd = retPts.filter((p) => p.ym.startsWith(curYear));
+    const useYtd = retYtd.length > 0 || supYtd.length > 0;
+    const supSel = useYtd ? supYtd : supPts.slice(-12);
+    const retSel = useYtd ? retYtd : retPts.slice(-12);
+    const supplyAvgC = avgOf(supSel);
+    const returnAvgC = avgOf(retSel);
+    const dtAvgC = supplyAvgC !== null && returnAvgC !== null ? supplyAvgC - returnAvgC : null;
+    const monthsUsed = Math.max(supSel.length, retSel.length);
+    return {
+      supplyAvgC,
+      returnAvgC,
+      dtAvgC,
+      monthsUsed,
+      periodLabel: useYtd ? "ytd" : "12m",
+    };
+  };
+
+  const computeBuildingIntensity = (forecastKwh, sig, heatedArea, areaUnit = "m²") => {
+    const area = parseNum(heatedArea);
+    if (area === null || area <= 0) return null;
+    const areaM2 = areaUnit === "ft²" ? area * 0.092903 : area;
+    const kwhPerM2Yr = fin(forecastKwh) !== null && forecastKwh > 0 ? forecastKwh / areaM2 : null;
+    const kwhPerAreaYr = fin(forecastKwh) !== null && forecastKwh > 0 ? forecastKwh / area : null;
+    const wPerM2K = sig?.reliable && fin(sig.heatLossWPerK) !== null && sig.heatLossWPerK > 0
+      ? sig.heatLossWPerK / areaM2
+      : null;
+    let band = null;
+    if (kwhPerM2Yr !== null) {
+      if (kwhPerM2Yr < 50) band = "low_energy";
+      else if (kwhPerM2Yr < 90) band = "good";
+      else if (kwhPerM2Yr < 140) band = "average";
+      else band = "high";
+    }
+    return { area, areaUnit, areaM2, kwhPerM2Yr, kwhPerAreaYr, wPerM2K, band };
   };
 
   const computeWeatherNorm = (dailyRows, hddBase = DEFAULT_HDD_BASE) => {
@@ -1849,6 +2474,11 @@
       status,
       autoDiscovered: disc.autoDiscovered,
       autoFields: disc.autoFields,
+      supplyEid: disc.supplyEid,
+      returnEid: disc.returnEid,
+      coolingEid: disc.coolingEid,
+      volumeEid: disc.volumeEid,
+      powerEid: disc.powerEid,
       eids: [disc.supplyEid, disc.returnEid, disc.coolingEid, disc.volumeEid, disc.powerEid].filter(Boolean),
     };
   };
@@ -1991,10 +2621,16 @@
         + `</g>`;
     }).join("");
 
-    const line = sig.fitLine
-      ? `<line x1="${sx(dispT(sig.fitLine[0].x)).toFixed(1)}" y1="${sy(convertEnergy(sig.fitLine[0].y, unit)).toFixed(1)}" x2="${sx(dispT(sig.fitLine[1].x)).toFixed(1)}" y2="${sy(convertEnergy(sig.fitLine[1].y, unit)).toFixed(1)}" class="fit-ln-halo" />`
-        + `<line x1="${sx(dispT(sig.fitLine[0].x)).toFixed(1)}" y1="${sy(convertEnergy(sig.fitLine[0].y, unit)).toFixed(1)}" x2="${sx(dispT(sig.fitLine[1].x)).toFixed(1)}" y2="${sy(convertEnergy(sig.fitLine[1].y, unit)).toFixed(1)}" class="fit-ln" />`
+    const polyPts = Array.isArray(sig.fitPolyline) && sig.fitPolyline.length >= 2
+      ? sig.fitPolyline.map((pt) => `${sx(dispT(pt.x)).toFixed(1)},${sy(convertEnergy(pt.y, unit)).toFixed(1)}`).join(" ")
       : "";
+    const line = polyPts
+      ? `<polyline points="${polyPts}" fill="none" class="fit-ln-halo" />`
+        + `<polyline points="${polyPts}" fill="none" class="fit-ln" />`
+      : (sig.fitLine
+        ? `<line x1="${sx(dispT(sig.fitLine[0].x)).toFixed(1)}" y1="${sy(convertEnergy(sig.fitLine[0].y, unit)).toFixed(1)}" x2="${sx(dispT(sig.fitLine[1].x)).toFixed(1)}" y2="${sy(convertEnergy(sig.fitLine[1].y, unit)).toFixed(1)}" class="fit-ln-halo" />`
+          + `<line x1="${sx(dispT(sig.fitLine[0].x)).toFixed(1)}" y1="${sy(convertEnergy(sig.fitLine[0].y, unit)).toFixed(1)}" x2="${sx(dispT(sig.fitLine[1].x)).toFixed(1)}" y2="${sy(convertEnergy(sig.fitLine[1].y, unit)).toFixed(1)}" class="fit-ln" />`
+        : "");
 
     const hasWarm = sig.points.some((p) => !p.isHeating);
     const dhwDisp = sig.dhwBaseloadKwhDay !== null ? convertEnergy(sig.dhwBaseloadKwhDay, unit) : null;
@@ -2015,7 +2651,7 @@
       + `<div class="p-tip" id="tip-right" role="status">${esc(t.tip_default)}</div>`;
   };
 
-  const renderDailySvg = (dailyRows, unit, tempUnit, currency, lang, hassLocale, t) => {
+  const renderDailySvg = (dailyRows, unit, tempUnit, currency, lang, hassLocale, t, sig = null, volUnit = "m³") => {
     const slice = (dailyRows || []).slice(-30);
     if (!slice.length) {
       return `<div class="empty-chart">${esc(t.no_daily)}</div>`
@@ -2023,9 +2659,15 @@
     }
     const dispT = (c) => fromCelsius(c, tempUnit, false);
     const ys = slice.map((r) => convertEnergy(r.kwh || 0, unit) || 0);
-    const maxY = Math.max(0.001, ...ys);
+    const canPredict = Boolean(sig?.reliable && typeof sig.predictKwh === "function");
+    const expVals = canPredict
+      ? slice.map((r) => (fin(r.temp) !== null ? convertEnergy(sig.predictKwh(r.temp), unit) : null))
+      : slice.map(() => null);
+    const maxY = Math.max(0.001, ...ys, ...expVals.filter((v) => fin(v) !== null));
+    const avgY = ys.reduce((s, v) => s + v, 0) / ys.length;
     const tempPts = slice.filter((r) => fin(r.temp) !== null).map((r) => dispT(r.temp));
     const hasTemp = tempPts.length >= 2;
+    const hasExp = expVals.some((v) => fin(v) !== null);
     const minT = hasTemp ? Math.floor(Math.min(...tempPts) - 2) : 0;
     const maxT = hasTemp ? Math.ceil(Math.max(...tempPts) + 2) : 10;
     const tickLabels = [0, 0.5, 1].map((frac) => fmtAxisNum(maxY * frac, unit, lang, hassLocale));
@@ -2042,6 +2684,7 @@
     const slotW = plotW / Math.max(1, slice.length);
     const barW = Math.max(3, Math.min(11, slotW * 0.66));
     const syTemp = (tv) => pT + plotH - ((tv - minT) / Math.max(1, maxT - minT)) * plotH;
+    const syVal = (val) => pT + plotH - (val / maxY) * plotH;
 
     const grid = [0, 0.5, 1].map((frac, idx) => {
       const y = pT + plotH * (1 - frac);
@@ -2061,12 +2704,19 @@
 
     const bars = slice.map((r, i) => {
       const v = convertEnergy(r.kwh || 0, unit) || 0;
+      const expV = expVals[i];
       const slotX = pL + slotW * i;
       const cx = slotX + slotW / 2;
       const h = v > 0 ? Math.max(2, (v / maxY) * plotH) : 0;
       const tipParts = [`${r.key}: ${fmtNum(v, energyDecimals(unit, v), lang, hassLocale)} ${unit}`];
+      if (fin(r.vol) !== null) tipParts.push(`${fmtNum(r.vol, 2, lang, hassLocale)} ${volUnit || "m³"}`);
       if (fin(r.cost) !== null) tipParts.push(fmtCurrency(r.cost, currency, lang, hassLocale));
       if (fin(r.temp) !== null) tipParts.push(`${fmtNum(dispT(r.temp), 1, lang, hassLocale)} ${tempUnit}`);
+      if (fin(expV) !== null && expV > 0) {
+        const diffPct = ((v - expV) / expV) * 100;
+        const sign = diffPct > 0 ? "+" : "";
+        tipParts.push(`${t.exp_lbl} ~${fmtNum(expV, energyDecimals(unit, expV), lang, hassLocale)} ${unit} (${sign}${fmtNum(diffPct, 0, lang, hassLocale)}%)`);
+      }
       const tipText = tipParts.join(" · ");
       const showLbl = i === 0 || i === slice.length - 1 || i === Math.floor(slice.length / 2);
       const rect = h > 0
@@ -2079,8 +2729,19 @@
         + `</g>`;
     }).join("");
 
+    // Expected-usage markers (subtle dots when weather signature is reliable)
+    const expDots = hasExp
+      ? expVals.map((ev, i) => {
+        if (fin(ev) === null) return "";
+        const cx = (pL + slotW * i + slotW / 2).toFixed(1);
+        const cy = syVal(ev).toFixed(1);
+        return `<circle cx="${cx}" cy="${cy}" r="2.1" class="dot-exp" pointer-events="none" />`;
+      }).join("")
+      : "";
+
     // Break SVG path across null temperature days so missing outages are not bridged
     let tempD = "";
+    const tempDots = [];
     if (hasTemp) {
       let penDown = false;
       slice.forEach((r, i) => {
@@ -2088,18 +2749,109 @@
         const px = (pL + slotW * i + slotW / 2).toFixed(1);
         const py = syTemp(dispT(r.temp)).toFixed(1);
         tempD += `${penDown ? "L" : "M"}${px},${py} `;
+        tempDots.push(`<circle cx="${px}" cy="${py}" r="2.4" class="temp-dot" pointer-events="none" />`);
         penDown = true;
       });
     }
     const tempPath = tempD
-      ? `<path d="${tempD.trim()}" fill="none" class="temp-ln-halo" />`
-        + `<path d="${tempD.trim()}" fill="none" class="temp-ln" />`
+      ? `<path d="${tempD.trim()}" fill="none" class="temp-ln-halo" pointer-events="none" />`
+        + `<path d="${tempD.trim()}" fill="none" class="temp-ln" pointer-events="none" />`
+        + tempDots.join("")
       : "";
 
-    return `<svg viewBox="0 0 ${W} ${H}" class="svg" role="group" aria-label="${esc(t.chart_daily_title)}">${grid}${freezeLine}${rightAx}${bars}${tempPath}</svg>`
-      + `<div class="legend"><span class="leg-item"><span class="sw sw-cur"></span>${esc(unit)}/d</span>`
+    const avgLabel = `${t.daily_avg_lbl} ${fmtNum(avgY, energyDecimals(unit, avgY), lang, hassLocale)} ${unit}/d`;
+    return `<svg viewBox="0 0 ${W} ${H}" class="svg" role="group" aria-label="${esc(t.chart_daily_title)}">${grid}${freezeLine}${rightAx}${bars}${expDots}${tempPath}</svg>`
+      + `<div class="legend"><span class="leg-item"><span class="sw sw-cur"></span>${esc(avgLabel)}</span>`
       + (hasTemp ? `<span class="leg-item"><span class="sw sw-temp"></span>${esc(t.legend_temp)} (${esc(tempUnit)})</span>` : "")
+      + (hasExp ? `<span class="leg-item"><span class="sw sw-exp"></span>${esc(t.legend_exp)}</span>` : "")
       + `</div>`
+      + `<div class="p-tip" id="tip-right" role="status">${esc(t.tip_default)}</div>`;
+  };
+
+  const renderHourlySvg = (hourly, unit, tempUnit, lang, hassLocale, t) => {
+    if (!hourly || !hourly.available) {
+      return `<div class="empty-chart">${esc(t.no_daily)}</div>`
+        + `<div class="p-tip" id="tip-right" role="status">${esc(t.tip_default)}</div>`;
+    }
+    const dispT = (c) => fromCelsius(c, tempUnit, false);
+    const hrs = hourly.hours || [];
+    const ys = hrs.map((h) => (fin(h.kwh) !== null ? (convertEnergy(h.kwh, unit) || 0) : 0));
+    const maxY = Math.max(0.001, ...ys);
+    const retPts = hrs.filter((h) => fin(h.returnTempC) !== null).map((h) => dispT(h.returnTempC));
+    const hasRet = hourly.hasReturnTemp && retPts.length >= 6;
+    const minT = hasRet ? Math.floor(Math.min(...retPts) - 1) : 0;
+    const maxT = hasRet ? Math.ceil(Math.max(...retPts) + 1) : 10;
+    const peakSet = new Set(hourly.peakHours || []);
+    const tickLabels = [0, 0.5, 1].map((frac) => fmtAxisNum(maxY * frac, unit, lang, hassLocale));
+    const maxTickChars = Math.max(...tickLabels.map((s) => s.length));
+    const W = 440;
+    const H = 200;
+    const pL = Math.max(40, Math.min(72, maxTickChars * 7.2 + 12));
+    const pR = hasRet ? 44 : 12;
+    const pT = 16;
+    const pB = 34;
+    const plotW = W - pL - pR;
+    const plotH = H - pT - pB;
+    const slotW = plotW / 24;
+    const barW = Math.max(5, Math.min(12, slotW * 0.68));
+    const syTemp = (tv) => pT + plotH - ((tv - minT) / Math.max(1, maxT - minT)) * plotH;
+
+    const grid = [0, 0.5, 1].map((frac, idx) => {
+      const y = pT + plotH * (1 - frac);
+      return `<line x1="${pL}" y1="${y.toFixed(1)}" x2="${W - pR}" y2="${y.toFixed(1)}" class="grid-ln" />`
+        + `<text x="${pL - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" class="ax-lbl">${esc(tickLabels[idx])}</text>`;
+    }).join("");
+
+    const rightAx = hasRet
+      ? `<text x="${W - pR + 5}" y="${pT + 4}" class="ax-lbl-t">${maxT}${esc(tempUnit)}</text>`
+        + `<text x="${W - pR + 5}" y="${pT + plotH + 4}" class="ax-lbl-t">${minT}${esc(tempUnit)}</text>`
+      : "";
+
+    const bars = hrs.map((h, i) => {
+      const v = fin(h.kwh) !== null ? (convertEnergy(h.kwh, unit) || 0) : 0;
+      const slotX = pL + slotW * i;
+      const cx = slotX + slotW / 2;
+      const bh = v > 0 ? Math.max(2, (v / maxY) * plotH) : 0;
+      const hh = `${String(h.hour).padStart(2, "0")}:00`;
+      const tipParts = [`${hh}: ${fmtNum(v, energyDecimals(unit, v) === 0 ? 1 : energyDecimals(unit, v), lang, hassLocale)} ${unit}/h`];
+      if (fin(h.returnTempC) !== null) tipParts.push(`${t.return_lbl} ${fmtNum(dispT(h.returnTempC), 1, lang, hassLocale)} ${tempUnit}`);
+      const tipText = tipParts.join(" · ");
+      const isPeak = peakSet.has(h.hour);
+      const showLbl = h.hour === 0 || h.hour === 6 || h.hour === 12 || h.hour === 18 || h.hour === 23;
+      const rect = bh > 0
+        ? `<rect x="${(cx - barW / 2).toFixed(1)}" y="${(pT + plotH - bh).toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="2" class="${isPeak ? "bar-peak" : "bar-cur"}" />`
+        : "";
+      return `<g class="hit" role="button" tabindex="${i === (hourly.peakHour ?? 0) ? "0" : "-1"}" aria-label="${esc(tipText)}" data-panel="right" data-tip="${esc(tipText)}">`
+        + `<rect x="${slotX.toFixed(1)}" y="${pT}" width="${slotW.toFixed(1)}" height="${plotH}" class="hit-bg" />`
+        + rect
+        + (showLbl ? `<text x="${cx.toFixed(1)}" y="${H - 12}" text-anchor="middle" class="ax-lbl">${String(h.hour).padStart(2, "0")}</text>` : "")
+        + `</g>`;
+    }).join("");
+
+    let retD = "";
+    const retDots = [];
+    if (hasRet) {
+      let penDown = false;
+      hrs.forEach((h, i) => {
+        if (fin(h.returnTempC) === null) { penDown = false; return; }
+        const px = (pL + slotW * i + slotW / 2).toFixed(1);
+        const py = syTemp(dispT(h.returnTempC)).toFixed(1);
+        retD += `${penDown ? "L" : "M"}${px},${py} `;
+        retDots.push(`<circle cx="${px}" cy="${py}" r="2.2" class="temp-dot" pointer-events="none" />`);
+        penDown = true;
+      });
+    }
+    const retPath = retD
+      ? `<path d="${retD.trim()}" fill="none" class="temp-ln-halo" pointer-events="none" />`
+        + `<path d="${retD.trim()}" fill="none" class="temp-ln" pointer-events="none" />`
+        + retDots.join("")
+      : "";
+
+    return `<svg viewBox="0 0 ${W} ${H}" class="svg" role="group" aria-label="${esc(t.chart_hourly_title)}">${grid}${rightAx}${bars}${retPath}</svg>`
+      + `<div class="legend"><span class="leg-item"><span class="sw sw-cur"></span>${esc(unit)}/h</span>`
+      + `<span class="leg-item"><span class="sw sw-peak"></span>${esc(t.legend_peak)}</span>`
+      + (hasRet ? `<span class="leg-item"><span class="sw sw-temp"></span>${esc(t.return_lbl)} (${esc(tempUnit)})</span>` : "")
+      + `<span class="leg-note">${hourly.daysUsed} ${esc(t.days_lbl)}</span></div>`
       + `<div class="p-tip" id="tip-right" role="status">${esc(t.tip_default)}</div>`;
   };
 
@@ -2152,6 +2904,7 @@
       overflow: hidden;
     }
     .wrap {
+      position: relative;
       padding: 16px;
       container-type: inline-size;
     }
@@ -2227,7 +2980,7 @@
       border-color: var(--dhi-accent);
       color: var(--dhi-accent-fg);
     }
-    .btn:focus-visible, .seg-btn:focus-visible, .hit:focus-visible, a:focus-visible {
+    .btn:focus-visible, .seg-btn:focus-visible, .hit:focus-visible, .kpi-btn:focus-visible, .ins-sum:focus-visible, a:focus-visible {
       outline: 2px solid var(--dhi-accent);
       outline-offset: 2px;
     }
@@ -2243,6 +2996,19 @@
       border-radius: 12px;
       padding: 10px 12px;
       min-width: 0;
+      text-align: left;
+      font: inherit;
+      color: inherit;
+    }
+    .kpi-btn {
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      width: 100%;
+    }
+    .kpi-btn:hover {
+      border-color: var(--dhi-accent);
     }
     .k-lbl {
       font-size: 11.5px;
@@ -2324,16 +3090,19 @@
     .ax-lbl { fill: var(--dhi-muted); font-size: 11.5px; }
     .ax-lbl-t { fill: var(--dhi-temp); font-size: 11.5px; font-weight: 600; }
     .bar-cur { fill: var(--dhi-accent); }
+    .bar-peak { fill: var(--dhi-accent); stroke: var(--dhi-fg); stroke-width: 1.2; }
     .bar-prev { fill: var(--dhi-prev); }
     .dot-heat { fill: var(--dhi-accent); }
     .dot-warm { fill: none; stroke: var(--dhi-prev); stroke-width: 2; }
+    .dot-exp { fill: var(--dhi-ok-fg); stroke: var(--dhi-bg); stroke-width: 1; }
     .fit-ln-halo { stroke: var(--dhi-bg); stroke-width: 4.5; }
     .fit-ln { stroke: var(--dhi-fg); stroke-width: 2; stroke-dasharray: 5 4; }
     .temp-ln-halo { stroke: var(--dhi-bg); stroke-width: 4.5; stroke-linejoin: round; stroke-linecap: round; }
     .temp-ln { stroke: var(--dhi-temp); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+    .temp-dot { fill: var(--dhi-temp); stroke: var(--dhi-bg); stroke-width: 1.4; }
     .hit { cursor: pointer; }
     .hit-bg { fill: transparent; }
-    .hit.is-active .bar-cur, .hit.is-active .dot-heat { stroke: var(--dhi-fg); stroke-width: 1.5; }
+    .hit.is-active .bar-cur, .hit.is-active .bar-peak, .hit.is-active .dot-heat { stroke: var(--dhi-fg); stroke-width: 1.5; }
     .legend {
       display: flex;
       flex-wrap: wrap;
@@ -2346,8 +3115,10 @@
     .leg-item { display: inline-flex; align-items: center; gap: 5px; }
     .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex-shrink: 0; }
     .sw-cur { background: var(--dhi-accent); }
+    .sw-peak { background: var(--dhi-accent); border: 1.5px solid var(--dhi-fg); }
     .sw-prev { background: var(--dhi-prev); }
     .sw-warm { border: 2px solid var(--dhi-prev); border-radius: 999px; background: transparent; }
+    .sw-exp { background: var(--dhi-ok-fg); border-radius: 999px; width: 8px; height: 8px; }
     .sw-fit { border-top: 2px dashed var(--dhi-fg); height: 0; border-radius: 0; }
     .sw-temp { background: var(--dhi-temp); height: 3px; }
     .leg-note { color: var(--dhi-muted); }
@@ -2358,6 +3129,146 @@
       min-height: 18px;
       overflow-wrap: anywhere;
     }
+    .float-tip {
+      position: absolute;
+      z-index: 20;
+      pointer-events: none;
+      max-width: min(320px, calc(100% - 16px));
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid var(--dhi-border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.35;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+      overflow-wrap: anywhere;
+    }
+    .float-tip[hidden] { display: none; }
+    .ins-section, .ins-details {
+      margin-top: 12px;
+      background: var(--dhi-surface);
+      border: 1px solid var(--dhi-border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .ins-details { padding: 4px 12px; }
+    .ins-details[open] { padding: 4px 12px 12px; }
+    .ins-sum {
+      cursor: pointer;
+      min-height: 44px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--dhi-fg);
+      list-style: none;
+    }
+    .ins-sum::-webkit-details-marker { display: none; }
+    .ins-sum::after { content: "▾"; font-size: 13px; color: var(--dhi-muted); margin-left: 6px; }
+    .ins-details[open] .ins-sum::after { content: "▴"; }
+    .ins-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .ins-title { font-size: 13.5px; font-weight: 700; color: var(--dhi-fg); }
+    .ins-anom {
+      background: var(--dhi-warn-bg);
+      color: var(--dhi-warn-fg);
+      border: 1px solid var(--dhi-warn-fg);
+      border-radius: 10px;
+      padding: 9px 12px;
+      margin-bottom: 10px;
+      font-size: 12.5px;
+      line-height: 1.4;
+    }
+    .ins-anom strong { display: block; margin-bottom: 2px; }
+    .ins-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    @container (min-width: 780px) {
+      .ins-grid { grid-template-columns: 1fr 1fr; }
+      .ins-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    }
+    .ins-card {
+      background: var(--dhi-bg);
+      border: 1px solid var(--dhi-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      min-width: 0;
+    }
+    .ins-card-t {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--dhi-fg);
+      margin-bottom: 4px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .ins-card-b {
+      font-size: 12px;
+      color: var(--dhi-muted);
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+    .ins-card-b p { margin: 0 0 4px; }
+    .ins-card-b p:last-child { margin-bottom: 0; }
+    .ins-tip-card {
+      margin-top: 10px;
+      background: var(--dhi-bg);
+      border: 1px dashed var(--dhi-border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--dhi-muted);
+    }
+    .ins-tip-card strong { color: var(--dhi-fg); display: block; margin-bottom: 2px; }
+    .yr-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .yr-pill {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--dhi-surface);
+      border: 1px solid var(--dhi-border);
+      color: var(--dhi-fg);
+    }
+    .yr-pill.is-cur {
+      background: var(--dhi-warn-bg);
+      border-color: var(--dhi-warn-fg);
+      color: var(--dhi-warn-fg);
+    }
+    .band-badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .band-badge.low_energy, .band-badge.good { background: var(--dhi-ok-bg); color: var(--dhi-ok-fg); }
+    .band-badge.average { background: var(--dhi-warn-bg); color: var(--dhi-warn-fg); }
+    .band-badge.high { background: var(--dhi-bad-bg); color: var(--dhi-bad-fg); }
     .foot {
       display: flex;
       flex-wrap: wrap;
@@ -2566,6 +3477,9 @@
         String(c.outdoor_temp_entity || "").trim(),
         OUTDOOR_MODES.includes(c.outdoor_temp_mode) ? c.outdoor_temp_mode : "local_only",
         String(c.location_entity || "").trim(),
+        String(c.supply_temp_entity || "").trim(),
+        String(c.return_temp_entity || "").trim(),
+        String(c.volume_entity || "").trim(),
       ]);
     }
 
@@ -2707,7 +3621,12 @@
             sumMetaMap,
             nativeHeatSupported,
             explicitNoHistory: false,
-            outdoorInfo: { kind: "none", label: "", liveTemp: liveWeather?.tempC ?? null, daysCovered: 0, totalHeatDays: 0 },
+            outdoorInfo: { kind: "none", eid: null, label: "", liveTemp: liveWeather?.tempC ?? null, daysCovered: 0, totalHeatDays: 0 },
+            hourly: computeHourlyProfile(null, [], null, tz),
+            hydronicHistory: computeHydronicHistory(null, null, null, tz),
+            volumeSumUnit: "",
+            locationReady: Boolean(location),
+            locationLabel: location?.label || "",
             fetchedAt: now,
           };
           this._lastFetchAt = now;
@@ -2717,6 +3636,40 @@
 
         const states = this._hass.states || {};
         const entities = this._hass.entities || {};
+        const hydronic = discoverHydronicEntities(cfg, heatSources, states, entities);
+        this._resolvedHydronicIds = [
+          hydronic.supplyEid, hydronic.returnEid, hydronic.coolingEid, hydronic.volumeEid, hydronic.powerEid,
+        ].filter(Boolean);
+
+        // Find optional cumulative volume statistic (m³, m3, L, ft³, gal — never flow rates)
+        const isCumulativeVolUnit = (u) => {
+          const s = String(u || "").trim();
+          return Boolean(s) && VOLUME_UNITS.has(s) && !/\/(h|min|s)$/i.test(s) && s !== "GPM";
+        };
+        let volumeSumEid = null;
+        let volumeSumUnit = "";
+        const volCandidates = [];
+        if (hydronic.volumeEid) volCandidates.push(hydronic.volumeEid);
+        for (const src of heatSources) {
+          const pool = buildSourcePool(src, states, entities);
+          for (const eid of pool) {
+            const attrs = states[eid]?.attributes || {};
+            const txt = normText(`${eid} ${attrs.friendly_name || ""}`);
+            if (/\b(volume\w*|volumen\w*|debiet\w*)\b/.test(txt) && !HYDRONIC_EXCLUDE_RE.test(txt)) {
+              volCandidates.push(eid);
+            }
+          }
+        }
+        for (const cand of new Set(volCandidates)) {
+          if (!sumMetaMap.has(cand)) continue;
+          const u = sumMetaMap.get(cand)?.unit_of_measurement || states[cand]?.attributes?.unit_of_measurement || "";
+          if (isCumulativeVolUnit(u)) {
+            volumeSumEid = cand;
+            volumeSumUnit = u;
+            break;
+          }
+        }
+
         const dedicatedCandidates = [];
         const approxCandidates = [];
         if (!explicitSensorEid && mode !== "location_only") {
@@ -2752,13 +3705,15 @@
             .map((s) => s.stat_cost || (hasOwn(costMap, s.stat_energy_from) && typeof costMap[s.stat_energy_from] === "string" ? costMap[s.stat_energy_from] : null))
             .filter(Boolean)
         )];
-        const mStatIds = [...new Set([...energyIds, ...costIds])];
-        const dStatIds = [...new Set([...energyIds, ...costIds, ...dailyTempIds])];
+        const mStatIds = [...new Set([...energyIds, ...costIds, hydronic.supplyEid, hydronic.returnEid].filter(Boolean))];
+        const dStatIds = [...new Set([...energyIds, ...costIds, ...dailyTempIds, ...(volumeSumEid ? [volumeSumEid] : [])])];
+        const hStatIds = [...new Set([...energyIds, ...(hydronic.returnEid ? [hydronic.returnEid] : [])])];
 
         const monthStart = new Date(now - 760 * 86400000).toISOString();
-        const dayStart = new Date(now - 125 * 86400000).toISOString();
+        const dayStart = new Date(now - 1095 * 86400000).toISOString();
+        const hourStart = new Date(now - 35 * 86400000).toISOString();
 
-        const [mStats, dStats] = await Promise.all([
+        const [mStats, dStats, hStats] = await Promise.all([
           this._hass.callWS({
             type: "recorder/statistics_during_period",
             start_time: monthStart,
@@ -2775,12 +3730,22 @@
             types: ["change", "mean"],
             units: { energy: "kWh", temperature: "°C" },
           }),
+          this._hass.callWS({
+            type: "recorder/statistics_during_period",
+            start_time: hourStart,
+            statistic_ids: hStatIds,
+            period: "hour",
+            types: ["change", "mean"],
+            units: { energy: "kWh", temperature: "°C" },
+          }).catch(() => ({})),
         ]);
         if (!this.isConnected || seq !== this._fetchSeq) return;
 
         const monthly = mergeStatSeries(mStats, energyIds, costIds, null, tz, "month");
         const rawDaily = mergeStatSeries(dStats, energyIds, costIds, null, tz, "day");
-        let daily = trimTrailingZeroDays(rawDaily, tz);
+        let daily = attachDailyVolume(trimTrailingZeroDays(rawDaily, tz), dStats, volumeSumEid, tz);
+        const hourly = computeHourlyProfile(hStats, energyIds, hydronic.returnEid, tz);
+        const hydronicHistory = computeHydronicHistory(mStats, hydronic.supplyEid, hydronic.returnEid, tz);
         const heatRows = daily.filter((r) => fin(r.kwh) !== null && r.kwh > 0);
         const heatKeys = heatRows.map((r) => r.key);
         const totalHeatDays = heatKeys.length;
@@ -2815,7 +3780,7 @@
           }
         };
 
-        const resolveLocalWithOptionalBackfill = async (primaryMap, lbl, fullKind) => {
+        const resolveLocalWithOptionalBackfill = async (primaryMap, lbl, fullKind, eid = null) => {
           let stitched = applyDailyTempMap(daily, primaryMap, null);
           let kind = fullKind;
           if (mode === "auto" && allowExternal && totalHeatDays > 0 && stitched.coveredDays < totalHeatDays * 0.85 && location) {
@@ -2831,12 +3796,13 @@
           }
           return {
             rows: stitched.rows,
-            info: { kind, label: lbl, liveTemp: liveWeather?.tempC ?? null, daysCovered: stitched.coveredDays, totalHeatDays },
+            info: { kind, eid, label: lbl, liveTemp: liveWeather?.tempC ?? null, daysCovered: stitched.coveredDays, totalHeatDays },
           };
         };
 
         let outdoorInfo = {
           kind: "none",
+          eid: null,
           label: "",
           liveTemp: liveWeather?.tempC ?? null,
           daysCovered: 0,
@@ -2850,7 +3816,7 @@
           const lbl = friendlyLabel(explicitSensorEid, hasOwn(states, explicitSensorEid) ? states[explicitSensorEid] : null, explicitSensorEid);
           const test = applyDailyTempMap(daily, primaryMap, null);
           if (test.coveredDays > 0) {
-            const res = await resolveLocalWithOptionalBackfill(primaryMap, lbl, "explicit");
+            const res = await resolveLocalWithOptionalBackfill(primaryMap, lbl, "explicit", explicitSensorEid);
             if (!res) return;
             daily = res.rows;
             outdoorInfo = res.info;
@@ -2864,7 +3830,7 @@
           const best = pickBestLocalTemp(dedicatedIds, dStats, heatKeys, minRequired);
           if (best) {
             const lbl = friendlyLabel(best.sid, hasOwn(states, best.sid) ? states[best.sid] : null, best.sid);
-            const res = await resolveLocalWithOptionalBackfill(best.map, lbl, "local_lts");
+            const res = await resolveLocalWithOptionalBackfill(best.map, lbl, "local_lts", best.sid);
             if (!res) return;
             daily = res.rows;
             outdoorInfo = res.info;
@@ -2881,6 +3847,7 @@
               daily = stitched.rows;
               outdoorInfo = {
                 kind: "open_meteo",
+                eid: null,
                 label: location.label || "",
                 liveTemp: liveWeather?.tempC ?? null,
                 daysCovered: stitched.coveredDays,
@@ -2910,6 +3877,7 @@
             daily = stitched.rows;
             outdoorInfo = {
               kind: "local_approx",
+              eid: best.sid,
               label: friendlyLabel(best.sid, hasOwn(states, best.sid) ? states[best.sid] : null, best.sid),
               liveTemp: liveWeather?.tempC ?? null,
               daysCovered: stitched.coveredDays,
@@ -2922,17 +3890,13 @@
         if (outdoorInfo.kind === "none" && liveWeather) {
           outdoorInfo = {
             kind: "weather_live",
+            eid: liveWeather.eid || null,
             label: liveWeather.label,
             liveTemp: liveWeather.tempC,
             daysCovered: 0,
             totalHeatDays,
           };
         }
-
-        const hydronic = discoverHydronicEntities(cfg, heatSources, states, entities);
-        this._resolvedHydronicIds = [
-          hydronic.supplyEid, hydronic.returnEid, hydronic.coolingEid, hydronic.volumeEid, hydronic.powerEid,
-        ].filter(Boolean);
 
         this._data = {
           sources: heatSources,
@@ -2944,6 +3908,11 @@
           nativeHeatSupported,
           explicitNoHistory,
           outdoorInfo,
+          hourly,
+          hydronicHistory,
+          volumeSumUnit,
+          locationReady: Boolean(location),
+          locationLabel: location?.label || "",
           fetchedAt: now,
         };
         this._lastFetchAt = now;
@@ -2988,6 +3957,7 @@
         if (activeEl.id) focusSel = `#${cssEsc(activeEl.id)}`;
         else if (activeEl.dataset?.unit) focusSel = `[data-unit="${cssEsc(activeEl.dataset.unit)}"]`;
         else if (activeEl.dataset?.rtab) focusSel = `[data-rtab="${cssEsc(activeEl.dataset.rtab)}"]`;
+        else if (activeEl.dataset?.moreInfo) focusSel = `[data-more-info="${cssEsc(activeEl.dataset.moreInfo)}"]`;
       }
 
       const cfg = this._config || {};
@@ -2995,6 +3965,7 @@
       const lang = resolveLang(cfg.language, this._hass?.language);
       const t = hasOwn(I18N, lang) ? I18N[lang] : I18N.en;
       const tempUnit = detectTempUnit(this._hass);
+      const areaUnit = detectAreaUnit(this._hass);
       const currency = typeof this._hass?.config?.currency === "string" ? this._hass.config.currency : "";
       const tz = this._hass?.config?.time_zone || browserTz();
       const states = this._hass?.states || {};
@@ -3011,10 +3982,17 @@
       this._resolvedHydronicIds = cooling.eids || [];
 
       const daily = data?.daily || [];
+      const daily120 = daily.slice(-120);
       const monthly = data?.monthly || [];
-      const sig = computeEnergySignature(daily, hddBaseC);
-      const weatherNorm = computeWeatherNorm(daily, hddBaseC);
+      const sig = computeEnergySignature(daily120, hddBaseC, daily);
+      const weatherNorm = computeWeatherNorm(daily120, hddBaseC);
       const forecast = computeForecast(monthly, fixed.annual, tz);
+      const anomaly = detectAbnormalDay(daily120, sig);
+      const hourly = data?.hourly || { available: false };
+      const hydronicHist = data?.hydronicHistory || { supplyAvgC: null, returnAvgC: null, dtAvgC: null, monthsUsed: 0, periodLabel: "none" };
+      const multiYearHdd = computeMultiYearHdd(daily, hddBaseC);
+      const impliedUnitPrice = computeImpliedUnitPrice(daily120, monthly);
+      const buildingInt = computeBuildingIntensity(forecast.energyKwh, sig, cfg.heated_area, areaUnit);
 
       const d30 = daily.slice(-30);
       const d30Kwh = d30.length ? d30.reduce((s, r) => s + (r.kwh || 0), 0) : null;
@@ -3026,7 +4004,10 @@
       const latestAge = latestDay ? Math.round((todayMs - parseYmdUtc(latestDay.key)) / 86400000) : null;
 
       // Default right tab to friendly 30-day trend unless Heat Signature is reliable
-      const rightTab = this._rightTab || (sig.reliable ? "signature" : "daily");
+      let rightTab = this._rightTab || (sig.reliable ? "signature" : "daily");
+      if (rightTab === "hourly" && !hourly.available) {
+        rightTab = sig.reliable ? "signature" : "daily";
+      }
       const title = cfg.title || t.title;
       const nativeHeat = data ? data.nativeHeatSupported !== false : true;
       const subtitleTxt = cfg.statistic_id ? t.subtitle_manual : t.subtitle_native;
@@ -3146,40 +4127,234 @@
           ? ` · ${esc(t.hydronic_auto)}: ${esc(cooling.autoFields.join(", "))}`
           : "";
 
+        // Entity-backed KPIs become semantic <button class="kpi kpi-btn" data-more-info="...">
+        const validEid = (eid) => (eid && hasOwn(states, eid) ? eid : null);
+        const energyMoreInfo = sources.map((s) => validEid(s.stat_energy_from) || validEid(s.entity_energy_from)).find(Boolean) || null;
+        const outdoorMoreInfo = validEid(data?.outdoorInfo?.eid) || validEid(this._resolvedWeatherId) || null;
+        const fixedMoreInfo = (data?.fixedCosts || []).map((fc) => validEid(fc?.entity_amount)).find(Boolean) || null;
+        const coolingMoreInfo = [cooling.returnEid, cooling.coolingEid, cooling.supplyEid, cooling.volumeEid, cooling.powerEid].map(validEid).find(Boolean) || null;
+        const kpiWrap = (eid, inner) => (eid
+          ? `<button type="button" class="kpi kpi-btn" data-more-info="${esc(eid)}" title="${esc(t.more_info_hint)}">${inner}</button>`
+          : `<div class="kpi">${inner}</div>`);
+
+        // Build Insights & Trends narrative cards
+        const insCards = [];
+        const degLbl = tempUnit;
+        const degSlopeFactor = tempUnit === "°F" ? 1 / 1.8 : 1;
+
+        if (sig.reliable) {
+          const sensUnitVal = convertEnergy(sig.kwhPerDegC, unit) * degSlopeFactor;
+          const sensDec = sensUnitVal >= 10 ? 1 : (sensUnitVal >= 1 ? 1 : 2);
+          const sensStr = fmtNum(sensUnitVal, sensDec, lang, hassLocale);
+          const r2Str = fmtNum(sig.r2 * 100, 0, lang, hassLocale);
+          const r2Long = fmtNum(sig.r2 * 100, 1, lang, hassLocale);
+          const sensCost = impliedUnitPrice !== null
+            ? fmtTpl(t.ins_sens_cost, { cost: fmtCurrency(sig.kwhPerDegC * degSlopeFactor * impliedUnitPrice, currency, lang, hassLocale) })
+            : "";
+          const lines = [];
+          lines.push(`<p>${esc(fmtTpl(t.ins_sens_body, { n: sig.heatingDays, deg: degLbl, val: sensStr, unit }) + sensCost)} (R² ${esc(r2Long)}%).</p>`);
+          if (sig.latestDayCheck) {
+            const lc = sig.latestDayCheck;
+            const actD = convertEnergy(lc.actualKwh, unit);
+            const expD = convertEnergy(lc.expectedKwh, unit);
+            const diffSign = lc.diffPct > 0 ? "+" : "";
+            lines.push(`<p>${esc(fmtTpl(t.ins_latest_cmp, {
+              date: lc.key,
+              temp: `${fmtNum(fromCelsius(lc.temp, tempUnit, false), 1, lang, hassLocale)} ${tempUnit}`,
+              actual: `${fmtNum(actD, energyDecimals(unit, actD), lang, hassLocale)} ${unit}`,
+              expected: `${fmtNum(expD, energyDecimals(unit, expD), lang, hassLocale)} ${unit}`,
+              diff: `${diffSign}${fmtNum(lc.diffPct, 0, lang, hassLocale)}%`,
+            }))}</p>`);
+          }
+          if (sig.dhwBaseloadKwhDay !== null) {
+            const dayD = convertEnergy(sig.dhwBaseloadKwhDay, unit);
+            const moD = dayD * 30.4;
+            const dhwTpl = sig.dhwSource === "summer" ? t.ins_dhw_summer : t.ins_dhw_extrap;
+            lines.push(`<p>${esc(fmtTpl(dhwTpl, {
+              mo: `${fmtNum(moD, energyDecimals(unit, moD), lang, hassLocale)} ${unit}`,
+              day: `${fmtNum(dayD, energyDecimals(unit, dayD), lang, hassLocale)} ${unit}`,
+            }))}</p>`);
+          }
+          insCards.push(`<div class="ins-card"><div class="ins-card-t">🌡️ ${esc(fmtTpl(t.ins_sens_title, { val: sensStr, unit, deg: degLbl, r2: r2Str }))}</div><div class="ins-card-b">${lines.join("")}</div></div>`);
+        }
+
+        if (hourly.available) {
+          const pkD = convertEnergy(hourly.peakKwh, unit);
+          const mnD = convertEnergy(hourly.minKwh, unit);
+          const pkDec = pkD >= 10 ? 1 : 2;
+          insCards.push(`<div class="ins-card"><div class="ins-card-t">🚿 ${esc(t.ins_rhythm_title)} (${hourly.daysUsed} ${esc(t.days_lbl)})</div><div class="ins-card-b"><p>${esc(fmtTpl(t.ins_rhythm_body, {
+            peakHour: `${String(hourly.peakHour).padStart(2, "0")}:00`,
+            peakVal: fmtNum(pkD, pkDec, lang, hassLocale),
+            unit,
+            minVal: fmtNum(mnD, pkDec, lang, hassLocale),
+            minHour: `${String(hourly.minHour).padStart(2, "0")}:00`,
+          }))}</p></div></div>`);
+        }
+
+        const hasHydronicNarrative = cooling.hasAny || hydronicHist.returnAvgC !== null || hydronicHist.supplyAvgC !== null;
+        if (hasHydronicNarrative) {
+          const useHistRet = hydronicHist.returnAvgC !== null;
+          const useHistSup = hydronicHist.supplyAvgC !== null;
+          const retC = useHistRet ? hydronicHist.returnAvgC : cooling.ret;
+          const supC = useHistSup ? hydronicHist.supplyAvgC : cooling.supply;
+          const dtC = supC !== null && retC !== null ? supC - retC : (hydronicHist.dtAvgC !== null ? hydronicHist.dtAvgC : cooling.dt);
+          const srcLbl = hydronicHist.periodLabel === "ytd" && (useHistRet || useHistSup)
+            ? t.ins_ret_ytd
+            : (hydronicHist.periodLabel === "12m" && (useHistRet || useHistSup) ? t.ins_ret_12m : t.ins_ret_live);
+          const rLines = [];
+          if (retC !== null) {
+            const retDisp = fromCelsius(retC, tempUnit, false);
+            const parts = [`${srcLbl}: ${fmtNum(retDisp, 1, lang, hassLocale)} ${tempUnit}`];
+            const rawRtT = parseNum(cfg.return_temp_target);
+            const rawRtL = parseNum(cfg.return_temp_limit);
+            const rtTargetC = rawRtT !== null ? toCelsius(rawRtT, tempUnit, false) : null;
+            const rtLimitC = rawRtL !== null ? toCelsius(rawRtL, tempUnit, false) : null;
+            if (rtTargetC !== null) {
+              const diffT = Math.abs(fromCelsius(retC - rtTargetC, tempUnit, true));
+              parts.push(fmtTpl(retC > rtTargetC ? t.ins_ret_to_target : t.ins_ret_at_target, {
+                d: `${fmtNum(diffT, 1, lang, hassLocale)} ${tempUnit}`,
+                t: `${fmtNum(rawRtT, 1, lang, hassLocale)} ${tempUnit}`,
+              }));
+            }
+            if (rtLimitC !== null) {
+              const diffL = Math.abs(fromCelsius(rtLimitC - retC, tempUnit, true));
+              parts.push(fmtTpl(retC > rtLimitC ? t.ins_ret_over_limit : t.ins_ret_to_limit, {
+                d: `${fmtNum(diffL, 1, lang, hassLocale)} ${tempUnit}`,
+                l: `${fmtNum(rawRtL, 1, lang, hassLocale)} ${tempUnit}`,
+              }));
+            }
+            rLines.push(`<p>${esc(parts.join(" · "))}.</p>`);
+            if (rtTargetC === null && rtLimitC === null) {
+              rLines.push(`<p>${esc(t.ins_ret_tip)}</p>`);
+            }
+          }
+          if (supC !== null && retC !== null && dtC !== null) {
+            rLines.push(`<p>${esc(fmtTpl(t.ins_ret_flow, {
+              s: `${fmtNum(fromCelsius(supC, tempUnit, false), 1, lang, hassLocale)} ${tempUnit}`,
+              r: `${fmtNum(fromCelsius(retC, tempUnit, false), 1, lang, hassLocale)} ${tempUnit}`,
+              dt: `${fmtNum(fromCelsius(dtC, tempUnit, true), 1, lang, hassLocale)} ${tempUnit}`,
+            }))}</p>`);
+          }
+          if (rLines.length) {
+            insCards.push(`<div class="ins-card"><div class="ins-card-t">⚡ ${esc(t.ins_ret_title)}</div><div class="ins-card-b">${rLines.join("")}</div></div>`);
+          }
+        }
+
+        if (multiYearHdd.length >= 1) {
+          const curY = multiYearHdd[multiYearHdd.length - 1];
+          const prevY = multiYearHdd.length >= 2 ? multiYearHdd[multiYearHdd.length - 2] : null;
+          const convHdd = (raw) => convertEnergy(raw, unit) * hddFactor;
+          const fmtHdd = (raw) => {
+            const v = convHdd(raw);
+            return fmtNum(v, energyDecimals(unit, v) === 0 ? 1 : 2, lang, hassLocale);
+          };
+          const pills = multiYearHdd.map((y, idx) =>
+            `<span class="yr-pill${idx === multiYearHdd.length - 1 ? " is-cur" : ""}">${esc(y.year)}: ${esc(fmtHdd(y.kwhPerHdd))}</span>`
+          ).join("");
+          const lead = prevY
+            ? fmtTpl(t.ins_hdd_yoy, { curYear: curY.year, curVal: fmtHdd(curY.kwhPerHdd), prevVal: fmtHdd(prevY.kwhPerHdd), prevYear: prevY.year })
+            : fmtTpl(t.ins_hdd_single, { curYear: curY.year, curVal: fmtHdd(curY.kwhPerHdd), days: curY.days });
+          insCards.push(`<div class="ins-card"><div class="ins-card-t">📈 ${esc(fmtTpl(t.ins_hdd_title, { unit }))}</div><div class="ins-card-b"><p>${esc(lead)}</p><div class="yr-pills">${pills}</div></div></div>`);
+        }
+
+        if (buildingInt && (buildingInt.kwhPerAreaYr !== null || buildingInt.wPerM2K !== null)) {
+          const bandBadge = buildingInt.band
+            ? `<span class="band-badge ${esc(buildingInt.band)}">${esc(t[`band_${buildingInt.band}`])}</span>`
+            : "";
+          let bTxt = "";
+          if (buildingInt.kwhPerAreaYr !== null) {
+            const aVal = convertEnergy(buildingInt.kwhPerAreaYr, unit);
+            bTxt = fmtTpl(t.ins_area_body, { val: fmtNum(aVal, aVal >= 10 ? 0 : 2, lang, hassLocale), unit, areaUnit: buildingInt.areaUnit });
+          }
+          if (buildingInt.wPerM2K !== null) {
+            bTxt += fmtTpl(t.ins_area_wk, { w: fmtNum(buildingInt.wPerM2K, 2, lang, hassLocale) });
+          }
+          insCards.push(`<div class="ins-card"><div class="ins-card-t">🏠 ${esc(t.ins_area_title)}${bandBadge}</div><div class="ins-card-b"><p>${esc(bTxt)}</p></div></div>`);
+        }
+
+        // Max 1 calm adaptive suggestion card when obvious data is missing
+        let tipCardHtml = "";
+        const missingOutdoorHistory = !data?.outdoorInfo || data.outdoorInfo.kind === "none" || data.outdoorInfo.kind === "weather_live";
+        const hasAnyCost = d30VarCost !== null || forecast.variableCost !== null || fixed.count > 0;
+        if (missingOutdoorHistory) {
+          let tipMsg = t.ins_tip_outdoor_auto;
+          if (mode === "local_only" && data?.locationReady) {
+            tipMsg = fmtTpl(t.ins_tip_outdoor_ready, { loc: data.locationLabel || t.home_lbl });
+          } else if (mode === "local_only") {
+            tipMsg = t.ins_tip_outdoor_noloc;
+          }
+          tipCardHtml = `<div class="ins-tip-card"><strong>💡 ${esc(t.ins_tip_title)}</strong>${esc(tipMsg)}</div>`;
+        } else if (!hasAnyCost) {
+          tipCardHtml = `<div class="ins-tip-card"><strong>💡 ${esc(t.ins_tip_title)}</strong>${esc(t.ins_tip_cost)}</div>`;
+        }
+
+        let anomalyHtml = "";
+        if (anomaly.abnormal) {
+          const actD = convertEnergy(anomaly.actualKwh, unit);
+          const expD = convertEnergy(anomaly.expectedKwh, unit);
+          const anomTpl = anomaly.method === "signature" ? t.ins_anom_body_sig : t.ins_anom_body_wd;
+          anomalyHtml = `<div class="ins-anom" role="alert"><strong>⚠️ ${esc(t.ins_anom_title)}</strong>${esc(fmtTpl(anomTpl, {
+            date: anomaly.date,
+            actual: `${fmtNum(actD, energyDecimals(unit, actD), lang, hassLocale)} ${unit}`,
+            expected: `${fmtNum(expD, energyDecimals(unit, expD), lang, hassLocale)} ${unit}`,
+            pct: fmtNum(anomaly.pctOver, 0, lang, hassLocale),
+          }))}</div>`;
+        }
+
+        let insightsHtml = "";
+        if (anomalyHtml || insCards.length || tipCardHtml) {
+          const insPill = data?.outdoorInfo?.label && !missingOutdoorHistory
+            ? `<span class="src-pill">${esc(data.outdoorInfo.label)} · ${esc(t.ins_sub_weather)}</span>`
+            : "";
+          const insBody = `${anomalyHtml}${insCards.length ? `<div class="ins-grid">${insCards.join("")}</div>` : ""}${tipCardHtml}`;
+          if (cfg.compact === true) {
+            insightsHtml = `<details class="ins-details" data-section="insights"><summary class="ins-sum"><span>🧠 ${esc(t.ins_title)}</span>${insPill}</summary>${insBody}</details>`;
+          } else {
+            insightsHtml = `<section class="ins-section" data-section="insights"><div class="ins-head"><div class="ins-title">🧠 ${esc(t.ins_title)}</div>${insPill}</div>${insBody}</section>`;
+          }
+        }
+
+        const rightTitle = rightTab === "signature"
+          ? t.chart_sig_title
+          : (rightTab === "hourly" ? t.chart_hourly_title : t.chart_daily_title);
+        const rightSvg = rightTab === "signature"
+          ? renderSignatureSvg(sig, unit, tempUnit, lang, hassLocale, tLocal)
+          : (rightTab === "hourly"
+            ? renderHourlySvg(hourly, unit, tempUnit, lang, hassLocale, tLocal)
+            : renderDailySvg(daily, unit, tempUnit, currency, lang, hassLocale, tLocal, sig, data?.volumeSumUnit || "m³"));
+
         bodyHtml = `
           <div class="kpis">
-            <div class="kpi">
+            ${kpiWrap(energyMoreInfo, `
               <div class="k-lbl"><span>${esc(t.kpi_30d)}</span></div>
               <div class="k-val">${d30Disp !== null ? `${esc(fmtNum(d30Disp, energyDecimals(unit, d30Disp), lang, hassLocale))} ${esc(unit)}` : "–"}</div>
               <div class="k-sub">${esc(d30CostTxt)}${staleHtml}</div>
-            </div>
-            <div class="kpi">
+            `)}
+            ${kpiWrap(energyMoreInfo, `
               <div class="k-lbl"><span>${esc(t.kpi_forecast)}</span></div>
               <div class="k-val">${fcDisp !== null ? `${esc(fmtNum(fcDisp, energyDecimals(unit, fcDisp), lang, hassLocale))} ${esc(unit)}` : "–"}</div>
               <div class="k-sub">${esc(fcCostTxt)}</div>
-            </div>
-            <div class="kpi">
+            `)}
+            ${kpiWrap(outdoorMoreInfo, `
               <div class="k-lbl"><span>${esc(t.kpi_signature)}</span><span class="info-dot" title="${esc(t.tip_heat_loss)}" aria-label="${esc(t.tip_heat_loss)}">?</span></div>
               <div class="k-val">${sig.reliable ? `${esc(fmtNum(sig.heatLossWPerK, 0, lang, hassLocale))} W/K` : "–"}</div>
               <div class="k-sub">${esc(sigSub)}</div>
-            </div>
-            <div class="kpi">
+            `)}
+            ${kpiWrap(outdoorMoreInfo, `
               <div class="k-lbl"><span>${esc(t.kpi_hdd)}</span><span class="info-dot" title="${esc(t.tip_hdd)}" aria-label="${esc(t.tip_hdd)}">?</span></div>
               <div class="k-val">${esc(hddTxt)}</div>
               <div class="k-sub">${esc(hddSub)}</div>
-            </div>
-            ${(fixed.count > 0 || fixed.skippedCount > 0) ? `
-            <div class="kpi">
+            `)}
+            ${(fixed.count > 0 || fixed.skippedCount > 0) ? kpiWrap(fixedMoreInfo, `
               <div class="k-lbl"><span>${esc(t.kpi_fixed)}</span></div>
               <div class="k-val">${fixed.count > 0 ? `${esc(fmtCurrency(fixed.monthly, currency, lang, hassLocale))}${esc(t.per_month)}` : "–"}</div>
               <div class="k-sub">${fixed.count > 0 ? `${esc(fmtCurrency(fixed.annual, currency, lang, hassLocale))}${esc(t.per_year)}` : ""}${fixed.skippedCount > 0 ? `${fixed.count > 0 ? " · " : ""}${esc(fmtTpl(t.fixed_skipped, { n: fixed.skippedCount }))}` : ""}</div>
-            </div>` : ""}
-            ${cooling.hasAny ? `
-            <div class="kpi">
+            `) : ""}
+            ${cooling.hasAny ? kpiWrap(coolingMoreInfo, `
               <div class="k-lbl"><span>${esc(coolLbl)}</span>${coolBadge}<span class="info-dot" title="${esc(t.tip_dt)}" aria-label="${esc(t.tip_dt)}">?</span></div>
               <div class="k-val">${esc(coolVal)}</div>
               <div class="k-sub">${esc(coolParts.join(" · "))}</div>
-            </div>` : ""}
+            `) : ""}
           </div>
 
           <div class="charts">
@@ -3191,17 +4366,20 @@
             </div>
             <div class="panel">
               <div class="p-head">
-                <div class="p-title" id="dhi-right-title">${esc(rightTab === "signature" ? t.chart_sig_title : t.chart_daily_title)}</div>
+                <div class="p-title" id="dhi-right-title">${esc(rightTitle)}</div>
                 <div class="seg" role="tablist" aria-label="${esc(t.ed_chart_tablist)}">
                   <button type="button" id="tab-daily" class="seg-btn${rightTab === "daily" ? " active" : ""}" role="tab" aria-selected="${rightTab === "daily" ? "true" : "false"}" aria-controls="panel-right" tabindex="${rightTab === "daily" ? "0" : "-1"}" data-rtab="daily">${esc(t.tab_daily)}</button>
                   <button type="button" id="tab-signature" class="seg-btn${rightTab === "signature" ? " active" : ""}" role="tab" aria-selected="${rightTab === "signature" ? "true" : "false"}" aria-controls="panel-right" tabindex="${rightTab === "signature" ? "0" : "-1"}" data-rtab="signature">${esc(t.tab_signature)}</button>
+                  ${hourly.available ? `<button type="button" id="tab-hourly" class="seg-btn${rightTab === "hourly" ? " active" : ""}" role="tab" aria-selected="${rightTab === "hourly" ? "true" : "false"}" aria-controls="panel-right" tabindex="${rightTab === "hourly" ? "0" : "-1"}" data-rtab="hourly">${esc(t.tab_hourly)}</button>` : ""}
                 </div>
               </div>
               <div id="panel-right" role="tabpanel" aria-labelledby="tab-${rightTab}">
-                ${rightTab === "signature" ? renderSignatureSvg(sig, unit, tempUnit, lang, hassLocale, tLocal) : renderDailySvg(daily, unit, tempUnit, currency, lang, hassLocale, tLocal)}
+                ${rightSvg}
               </div>
             </div>
           </div>
+
+          ${insightsHtml}
 
           <div class="foot">
             <div class="meta">${esc(t.sources_lbl)}: ${esc(srcNames)}${autoIdsNote}${latestDay ? ` · ${esc(t.latest_data)}: ${esc(latestDay.key)}` : ""}${attrHtml}</div>
@@ -3233,9 +4411,17 @@
           </div>
         </div>
         ${bodyHtml}
+        <div class="float-tip" id="dhiFloatTip" role="tooltip" hidden></div>
       `;
 
       // Wire events
+      root.querySelectorAll("[data-more-info]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const eid = btn.dataset.moreInfo;
+          if (eid) openMoreInfo(this, eid);
+        });
+      });
+
       root.querySelectorAll("[data-unit]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const u = btn.dataset.unit;
@@ -3250,6 +4436,7 @@
       tabBtns.forEach((btn, idx) => {
         btn.addEventListener("click", () => {
           const tab = btn.dataset.rtab;
+          if (this._rightTab !== tab) this._activeTips.right = "";
           this._rightTab = tab;
           this._lastRenderSig = "";
           this._render();
@@ -3260,6 +4447,7 @@
           ev.preventDefault();
           const nextIdx = (idx + (ev.key === "ArrowRight" ? 1 : -1) + tabBtns.length) % tabBtns.length;
           const nextTab = tabBtns[nextIdx].dataset.rtab;
+          if (this._rightTab !== nextTab) this._activeTips.right = "";
           this._rightTab = nextTab;
           this._lastRenderSig = "";
           this._render();
@@ -3281,11 +4469,40 @@
         retryBtn.addEventListener("click", () => this._maybeFetch(true));
       }
 
-      // Per-panel SVG tooltips & roving tabindex arrow navigation
+      // Per-panel SVG tooltips, clamped floating popover & roving tabindex arrow navigation
       const tipMonthly = this.shadowRoot.getElementById?.("tip-monthly");
       const tipRight = this.shadowRoot.getElementById?.("tip-right");
+      const floatTip = this.shadowRoot.getElementById?.("dhiFloatTip");
       if (this._activeTips.monthly && tipMonthly) tipMonthly.textContent = this._activeTips.monthly;
       if (this._activeTips.right && tipRight) tipRight.textContent = this._activeTips.right;
+
+      const hideFloatTip = () => {
+        if (floatTip) floatTip.hidden = true;
+      };
+      const showFloatTip = (el, txt) => {
+        if (!floatTip || !txt || !root.getBoundingClientRect || !el.getBoundingClientRect) return;
+        const wrapRect = root.getBoundingClientRect();
+        const elRect = el.getBoundingClientRect();
+        if (!wrapRect.width || !elRect.width) return;
+        floatTip.textContent = txt;
+        floatTip.hidden = false;
+        const tipW = floatTip.offsetWidth || 180;
+        const tipH = floatTip.offsetHeight || 34;
+        const cx = elRect.left - wrapRect.left + elRect.width / 2;
+        const maxLeft = Math.max(8, wrapRect.width - tipW - 8);
+        const left = Math.max(8, Math.min(maxLeft, cx - tipW / 2));
+        const aboveTop = elRect.top - wrapRect.top - tipH - 8;
+        const belowTop = elRect.bottom - wrapRect.top + 8;
+        const top = aboveTop >= 8 ? aboveTop : Math.min(Math.max(8, wrapRect.height - tipH - 8), belowTop);
+        if (floatTip.style) {
+          floatTip.style.left = `${Math.round(left)}px`;
+          floatTip.style.top = `${Math.round(top)}px`;
+        }
+      };
+
+      root.querySelectorAll(".panel").forEach((panelEl) => {
+        panelEl.addEventListener("mouseleave", hideFloatTip);
+      });
 
       ["monthly", "right"].forEach((panel) => {
         const tipEl = panel === "monthly" ? tipMonthly : tipRight;
@@ -3298,11 +4515,16 @@
             hits.forEach((h) => { h.classList?.remove?.("is-active"); h.setAttribute?.("tabindex", "-1"); });
             el.classList?.add?.("is-active");
             el.setAttribute?.("tabindex", "0");
+            showFloatTip(el, txt);
           };
           el.addEventListener("mouseenter", show);
           el.addEventListener("focus", show);
           el.addEventListener("click", show);
           el.addEventListener("keydown", (ev) => {
+            if (ev.key === "Escape") {
+              hideFloatTip();
+              return;
+            }
             if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
               ev.preventDefault();
               const next = hits[(idx + (ev.key === "ArrowRight" ? 1 : -1) + hits.length) % hits.length];
@@ -3335,6 +4557,14 @@
     computeWeatherNorm,
     computeForecast,
     evaluateCooling,
+    detectAreaUnit,
+    detectAbnormalDay,
+    computeHourlyProfile,
+    computeMultiYearHdd,
+    computeImpliedUnitPrice,
+    computeHydronicHistory,
+    computeBuildingIntensity,
+    attachDailyVolume,
     normText,
     toCelsius,
     fromCelsius,
@@ -3407,7 +4637,8 @@
         this._form.hass = hass;
         const lang = resolveLang(this._config.language, hass?.language);
         const tempUnit = detectTempUnit(hass);
-        if (`${lang}|${tempUnit}` !== this._schemaKey) this._render();
+        const areaUnit = detectAreaUnit(hass);
+        if (`${lang}|${tempUnit}|${areaUnit}` !== this._schemaKey) this._render();
       } else if (first || this._builtLang !== resolveLang(this._config.language, hass?.language)) {
         this._render();
       } else {
@@ -3426,9 +4657,16 @@
       }
     }
 
-    _emit(key, rawVal, isNum = false) {
+    _emit(key, rawVal, isNum = false, isBool = false) {
       if (!ALLOWED_EDITOR_KEYS.has(key)) return;
       const next = { ...this._config };
+      if (isBool) {
+        const b = rawVal === true || rawVal === "true";
+        if (b) next[key] = true;
+        else next[key] = false;
+        this._emitConfig(next);
+        return;
+      }
       const str = String(rawVal ?? "").trim();
       if (str === "") {
         delete next[key];
@@ -3442,7 +4680,7 @@
       this._emitConfig(next);
     }
 
-    _buildHaFormSchema(t, tempUnit) {
+    _buildHaFormSchema(t, tempUnit, areaUnit = "m²") {
       const defaultHdd = tempUnit === "°F" ? 63 : DEFAULT_HDD_BASE;
       const hddMin = tempUnit === "°F" ? 40 : 5;
       const hddMax = tempUnit === "°F" ? 80 : 30;
@@ -3492,6 +4730,20 @@
               name: "hdd_base_temp",
               default: defaultHdd,
               selector: { number: { min: hddMin, max: hddMax, step: 0.5, mode: "box", unit_of_measurement: tempUnit } },
+            },
+          ],
+        },
+        {
+          type: "grid",
+          schema: [
+            {
+              name: "heated_area",
+              selector: { number: { min: 10, max: 50000, step: 1, mode: "box", unit_of_measurement: areaUnit } },
+            },
+            {
+              name: "compact",
+              default: false,
+              selector: { boolean: {} },
             },
           ],
         },
@@ -3566,13 +4818,14 @@
       const lang = resolveLang(this._config.language, this._hass?.language);
       const t = hasOwn(I18N, lang) ? I18N[lang] : I18N.en;
       const tempUnit = detectTempUnit(this._hass);
+      const areaUnit = detectAreaUnit(this._hass);
       const hasHaForm = typeof customElements !== "undefined" && Boolean(customElements.get("ha-form"));
 
       if (hasHaForm) {
-        const sk = `${lang}|${tempUnit}`;
+        const sk = `${lang}|${tempUnit}|${areaUnit}`;
         if (!this._schema || this._schemaKey !== sk) {
           this._schemaKey = sk;
-          this._schema = this._buildHaFormSchema(t, tempUnit);
+          this._schema = this._buildHaFormSchema(t, tempUnit, areaUnit);
         }
         if (!this._form) {
           this.shadowRoot.innerHTML = `
@@ -3592,6 +4845,8 @@
               language: t.ed_lang,
               display_unit: t.ed_unit,
               hdd_base_temp: `${t.ed_hdd} (${tempUnit})`,
+              heated_area: `${t.ed_heated_area} (${areaUnit})`,
+              compact: t.ed_compact,
               outdoor_temp_mode: t.ed_outdoor_mode,
               location_entity: t.ed_location,
               outdoor_temp_entity: t.ed_outdoor,
@@ -3611,6 +4866,7 @@
           f.computeHelper = (s) => {
             const helpers = {
               hdd_base_temp: t.ed_help_hdd,
+              heated_area: fmtTpl(t.ed_help_area, { unit: "kWh", areaUnit }),
               outdoor_temp_mode: t.ed_help_mode,
               location_entity: t.ed_help_location,
               statistic_id: t.ed_help_stat,
@@ -3712,6 +4968,16 @@
                 <input id="ed-hdd-base" data-key="hdd_base_temp" data-num="1" type="number" step="0.5" min="${tempUnit === "°F" ? "40" : "5"}" max="${tempUnit === "°F" ? "80" : "30"}" placeholder="${esc(hddPlaceholder)}" />
                 <span class="help">${esc(t.ed_help_hdd)}</span>
               </label>
+              <label for="ed-heated-area">${esc(t.ed_heated_area)} (${esc(areaUnit)})
+                <input id="ed-heated-area" data-key="heated_area" data-num="1" type="number" step="1" min="10" max="50000" placeholder="${areaUnit === "ft²" ? "1500" : "140"}" />
+                <span class="help">${esc(fmtTpl(t.ed_help_area, { unit: "kWh", areaUnit }))}</span>
+              </label>
+              <label for="ed-compact">${esc(t.ed_compact)}
+                <select id="ed-compact" data-key="compact" data-bool="1">
+                  <option value="false">${esc(t.ed_compact_std)}</option>
+                  <option value="true">${esc(t.ed_compact_col)}</option>
+                </select>
+              </label>
               <label for="ed-outdoor-mode">${esc(t.ed_outdoor_mode)}
                 <select id="ed-outdoor-mode" data-key="outdoor_temp_mode">
                   <option value="local_only">${esc(t.ed_mode_local)}</option>
@@ -3776,7 +5042,7 @@
         `;
         this.shadowRoot.querySelectorAll("[data-key]").forEach((el) => {
           el.addEventListener("change", () => {
-            this._emit(el.dataset.key, el.value, el.dataset.num === "1");
+            this._emit(el.dataset.key, el.value, el.dataset.num === "1", el.dataset.bool === "1");
             this._updateThresholdWarning();
           });
         });
@@ -3807,10 +5073,15 @@
       this.shadowRoot.querySelectorAll("[data-key]").forEach((el) => {
         const k = el.dataset.key;
         const val = hasOwn(this._config, k) ? this._config[k] : undefined;
-        let fallback = "";
-        if (k === "language" || k === "display_unit") fallback = "auto";
-        else if (k === "outdoor_temp_mode") fallback = "local_only";
-        const nextStr = val === undefined || val === null ? fallback : String(val);
+        let nextStr = "";
+        if (el.dataset.bool === "1") {
+          nextStr = val === true ? "true" : "false";
+        } else {
+          let fallback = "";
+          if (k === "language" || k === "display_unit") fallback = "auto";
+          else if (k === "outdoor_temp_mode") fallback = "local_only";
+          nextStr = val === undefined || val === null ? fallback : String(val);
+        }
         if (el.value !== nextStr) el.value = nextStr;
       });
     }

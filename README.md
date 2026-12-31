@@ -14,7 +14,9 @@ Works with any heat meter wired into Home Assistant's Energy Dashboard: `wmbusme
 
 ## What You Get
 - **Automatic Energy Dashboard discovery:** reads `resource: "heat"` meters, variable cost statistics, and annualized `day`/`week`/`month`/`quarter`/`year` fixed fees directly from Home Assistant `2027.1+`.
-- **Multi-unit & imperial ready:** auto-detects `kWh`, `MWh`, `GJ`, `MJ`, `therm`, `MMBtu`, and `°C` / `°F` from Home Assistant.
+- **Insights & Trends panel:** plain-language narrative cards covering weather sensitivity (`+{X} kWh/day per °C colder` + implied daily cost), expected-vs-actual latest day check with unusual-spike alerts, year-round summer hot-water baseline, **Daily Rhythm** (`24h` peak vs overnight floor when hourly history exists), **Return Temp & Cooling** (YTD/12-mo average + distance to target/limit), multi-year **`kWh/HDD`** year pills, optional **Building Intensity** (`kWh/m²/yr` & `W/(m²·K)`), and calm adaptive setup suggestions when obvious data (like outdoor temperature history or cost sensors) is missing.
+- **Interactive charts & popovers:** piecewise hockey-stick Heat Signature curve, 30-day trend with daily average, outdoor markers, optional expected-usage dots, daily volume (`m³`) tooltips, an adaptive **`24h Rhythm`** tab (auto-hidden for daily-only meters), clamped floating popovers, and tap-to-inspect KPIs opening Home Assistant's native `more-info` dialog.
+- **Multi-unit & imperial ready:** auto-detects `kWh`, `MWh`, `GJ`, `MJ`, `therm`, `MMBtu`, `°C` / `°F`, and `m²` / `ft²` from Home Assistant.
 - **Local-first outdoor temperature discovery:** defaults to **`local_only`** (zero outbound requests). Optionally switch to **`auto`** or **`location_only`** in the visual editor to fill gaps with Open-Meteo using `~1 km` rounded coordinates.
 - **Smart pipe-sensor discovery:** automatically finds supply (`T1`), return (`T2`), temperature drop (`ΔT`), volume/flow, and power sensors from the same meter device or prefix (EN / DA / DE / NL / SV).
 - **Native visual editor & 5 languages:** auto-upgrades to Home Assistant's native `<ha-form>` entity pickers in live HA (with a clean accessible fallback editor), localized in **English, Dansk, Deutsch, Nederlands, and Svenska**.
@@ -51,6 +53,8 @@ All options are configurable in the visual editor or YAML:
 | `language` | string | `"auto"` | `"auto"`, `"en"`, `"da"`, `"de"`, `"nl"`, `"sv"`. |
 | `display_unit` | string | `"auto"` | `"auto"`, `"kWh"`, `"MWh"`, `"GJ"`, `"MJ"`, `"therm"`. |
 | `hdd_base_temp` | number | `17` (`°C`) / `63` (`°F`) | Outdoor threshold where space heating starts (commonly `15–18 °C` or `60–65 °F`). |
+| `heated_area` | number | unset | Optional heated floor area (`m²` or `ft²`) to show annual building intensity and `W/(m²·K)` in Insights & Trends. |
+| `compact` | boolean | `false` | When `true`, collapses the **Insights & Trends** section into an expandable header by default. |
 | `outdoor_temp_mode` | string | `"local_only"` | `"local_only"` (offline, no external calls), `"auto"` (local LTS → Open-Meteo fallback/gap-fill → approximate local → live `weather.*`), or `"location_only"` (Open-Meteo via HA location). |
 | `outdoor_temp_entity` | string | auto | Optional `sensor.*` with Recorder long-term `mean` history. |
 | `location_entity` | string | `zone.home` | Optional `zone.*` or `weather.*` used when Open-Meteo is enabled (moving `person.*` / `device_tracker.*` entities are intentionally ignored). |

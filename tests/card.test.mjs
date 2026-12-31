@@ -168,7 +168,7 @@ assert.equal(win.customCards[0].name, "District Heating Insights");
 assert.ok(win.customCards[0].documentationURL.startsWith("https://github.com/"));
 
 const H = Card.helpers;
-assert.equal(H.VERSION, "0.3.0");
+assert.equal(H.VERSION, "0.4.0");
 assert.equal(H.DEFAULT_CONFIG.outdoor_temp_mode, "local_only", "default must be local_only");
 
 const getHtml = (el) => (el._rootEl?.innerHTML ?? el.shadowRoot?.innerHTML ?? "");
@@ -613,5 +613,169 @@ const edHa = new Editor();
 edHa.setConfig({ language: "en" });
 assert.ok(edHa._form, "editor uses <ha-form> when registered");
 assert.ok(Array.isArray(edHa._form.schema) && edHa._form.schema.length >= 4);
+
+// 17) v0.4.0 analytics helpers: hockey-stick signature, anomaly, hourly rhythm, multi-year HDD, unit price, hydronic history, building intensity
+const winter120 = Array.from({ length: 20 }, (_, i) => {
+  const temp = -2 + i * 0.8;
+  return { key: `2026-11-${String(i + 1).padStart(2, "0")}`, kwh: 50 - 2.4 * temp, temp };
+});
+const allWithSummer = [
+  ...Array.from({ length: 5 }, (_, i) => ({ key: `2026-07-0${i + 1}`, kwh: 6 + (i % 2 ? 0.5 : 0), temp: 21 + i })),
+  ...winter120,
+];
+const sigV4 = H.computeEnergySignature(winter120, 17, allWithSummer);
+assert.equal(sigV4.reliable, true);
+assert.equal(sigV4.dhwSource, "summer", "must use year-round summer warm days even when active 120d slice is winter-only");
+assert.equal(sigV4.dhwBaseloadKwhDay, 6);
+assert.ok(Array.isArray(sigV4.fitPolyline) && sigV4.fitPolyline.length >= 2, "piecewise fitPolyline expected");
+assert.ok(sigV4.predictKwh(25) === 6, "warm prediction clamps at summer DHW baseload");
+assert.ok(sigV4.predictKwh(0) > 49 && sigV4.predictKwh(0) < 51);
+assert.ok(sigV4.latestDayCheck && sigV4.latestDayCheck.key === "2026-11-20");
+
+// Weather-adjusted anomaly detection
+const anomSeries = winter120.slice();
+anomSeries.push({ key: "2026-11-21", kwh: 95, temp: 2 }); // expected ~45.2 -> spike!
+const sigForAnom = H.computeEnergySignature(winter120, 17, winter120);
+const anomHit = H.detectAbnormalDay(anomSeries, sigForAnom);
+assert.equal(anomHit.abnormal, true);
+assert.equal(anomHit.method, "signature");
+const smallSpike = winter120.concat([{ key: "2026-11-21", kwh: 49, temp: 2 }]);
+assert.equal(H.detectAbnormalDay(smallSpike, sigForAnom).abnormal, false);
+
+// Same-weekday fallback anomaly (no outdoor temp)
+const wdSeries = Array.from({ length: 6 }, (_, i) => ({
+  key: new Date(Date.UTC(2026, 9, 5 + i * 7)).toISOString().slice(0, 10),
+  kwh: 20,
+  temp: null,
+}));
+wdSeries.push({ key: new Date(Date.UTC(2026, 9, 5 + 6 * 7)).toISOString().slice(0, 10), kwh: 45, temp: null });
+const wdAnom = H.detectAbnormalDay(wdSeries, { reliable: false });
+assert.equal(wdAnom.abnormal, true);
+assert.equal(wdAnom.method, "weekday");
+
+// Hourly profile: realistic 24h peak vs flat daily/24 vs midnight-only dump
+const mkHourly = (fn, retFn) => {
+  const energy = [];
+  const ret = [];
+  for (let d = 5; d >= 1; d--) {
+    const dayMs = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() - d);
+    for (let h = 0; h < 24; h++) {
+      energy.push({ start: dayMs + h * 3600000, change: fn(h) });
+      if (retFn) ret.push({ start: dayMs + h * 3600000, mean: retFn(h) });
+    }
+  }
+  return { "heat:h": energy, ...(retFn ? { "sensor.ret": ret } : {}) };
+};
+const hrGood = H.computeHourlyProfile(mkHourly((h) => (h === 7 ? 4.2 : 1.5), (h) => 30 + (h === 7 ? 3 : 0)), ["heat:h"], "sensor.ret", "UTC");
+assert.equal(hrGood.available, true);
+assert.equal(hrGood.peakHour, 7);
+assert.equal(hrGood.hasReturnTemp, true);
+
+const hrFlat = H.computeHourlyProfile(mkHourly(() => 2.0), ["heat:h"], null, "UTC");
+assert.equal(hrFlat.available, false, "flat daily/24 distribution must be rejected");
+
+const hrMidnight = H.computeHourlyProfile(
+  { "heat:h": [1, 2, 3, 4].map((d) => ({ start: Date.now() - d * 86400000, change: 40 })) },
+  ["heat:h"],
+  null,
+  "UTC"
+);
+assert.equal(hrMidnight.available, false, "midnight-only dumps must be rejected");
+
+// Multi-year HDD (2025 + 2026 pass, sparse 2024 dropped)
+const multiYearRows = [
+  ...Array.from({ length: 10 }, (_, i) => ({ key: `2024-01-${String(i + 1).padStart(2, "0")}`, kwh: 50, temp: 2 })),
+  ...Array.from({ length: 30 }, (_, i) => ({ key: `2025-01-${String(i + 1).padStart(2, "0")}`, kwh: 39, temp: 7 })),
+  ...Array.from({ length: 30 }, (_, i) => ({ key: `2026-01-${String(i + 1).padStart(2, "0")}`, kwh: 42, temp: 7 })),
+];
+const myHdd = H.computeMultiYearHdd(multiYearRows, 17);
+assert.equal(myHdd.length, 2);
+assert.equal(myHdd[0].year, "2025");
+assert.equal(Math.round(myHdd[0].kwhPerHdd * 10) / 10, 3.9);
+assert.equal(myHdd[1].year, "2026");
+assert.equal(Math.round(myHdd[1].kwhPerHdd * 10) / 10, 4.2);
+
+// Implied unit price, hydronic history (YTD + 12m fallback), building intensity (m² and ft²)
+assert.equal(Math.round(H.computeImpliedUnitPrice(
+  Array.from({ length: 10 }, (_, i) => ({ key: `2026-11-0${i}`, kwh: 10, cost: 2.5 })),
+  []
+) * 100) / 100, 0.25);
+
+const curYr = new Date().getUTCFullYear();
+const hhYtd = H.computeHydronicHistory(
+  { "sensor.s": [{ start: Date.parse(`${curYr}-01-01T00:00:00Z`), mean: 60 }], "sensor.r": [{ start: Date.parse(`${curYr}-01-01T00:00:00Z`), mean: 30 }] },
+  "sensor.s",
+  "sensor.r",
+  "UTC"
+);
+assert.equal(hhYtd.periodLabel, "ytd");
+assert.equal(hhYtd.dtAvgC, 30);
+
+const hh12m = H.computeHydronicHistory(
+  { "sensor.r": [{ start: Date.parse(`${curYr - 1}-12-01T00:00:00Z`), mean: 32 }] },
+  null,
+  "sensor.r",
+  "UTC"
+);
+assert.equal(hh12m.periodLabel, "12m");
+assert.equal(hh12m.returnAvgC, 32);
+
+const biM2 = H.computeBuildingIntensity(12000, { reliable: true, heatLossWPerK: 150 }, 150, "m²");
+assert.equal(biM2.band, "good");
+assert.equal(biM2.kwhPerAreaYr, 80);
+assert.equal(biM2.wPerM2K, 1);
+const biFt2 = H.computeBuildingIntensity(12000, { reliable: true, heatLossWPerK: 150 }, 1614.6, "ft²");
+assert.equal(biFt2.areaUnit, "ft²");
+assert.equal(biFt2.band, "good");
+
+// 18) v0.4.0 UI behaviors: adaptive suggestion in local_only, compact collapsible mode, building intensity, semantic KPI more-info
+const localTipHtml = getHtml(cardDefaultLocal);
+assert.ok(localTipHtml.includes('data-section="insights"'), "insights section must render");
+assert.ok(localTipHtml.includes("ins-tip-card") && localTipHtml.includes("local-only"), "missing outdoor in local_only must suggest Auto/sensor");
+
+const cardCompact = new Card();
+cardCompact.setConfig({ language: "en", compact: true, heated_area: 150, outdoor_temp_mode: "local_only" });
+let moreInfoEvents = [];
+cardCompact.addEventListener("hass-more-info", (ev) => moreInfoEvents.push(ev.detail.entityId));
+cardCompact.hass = {
+  language: "en",
+  config: { latitude: 55.68, longitude: 12.57, location_name: "Home", currency: "EUR", time_zone: "UTC" },
+  states: {
+    "sensor.heat_total": { state: "5000", attributes: { unit_of_measurement: "kWh" } },
+    "sensor.heat_return": { state: "31.5", attributes: { device_class: "temperature", unit_of_measurement: "°C" } },
+  },
+  callWS: async (msg) => {
+    if (msg.type === "energy/get_prefs") return { sources: [{ resource: "heat", stat_energy_from: "sensor.heat_total", name: "Heat" }], fixed_costs: [] };
+    if (msg.type === "energy/info") return { cost_sensors: {} };
+    if (msg.type === "recorder/list_statistic_ids") return [{ statistic_id: "sensor.heat_total", unit_of_measurement: "kWh" }];
+    if (msg.type === "recorder/statistics_during_period") {
+      if (msg.period === "month") return { "sensor.heat_total": [{ start: Date.parse("2025-11-01T00:00:00Z"), change: 1000 }] };
+      if (msg.period === "day") return { "sensor.heat_total": recentSeries.map((p) => ({ start: p.start, change: p.kwh })) };
+      return {};
+    }
+    return {};
+  },
+};
+await new Promise((r) => setTimeout(r, 30));
+const cmpHtml = getHtml(cardCompact);
+assert.ok(cmpHtml.includes('<details class="ins-details"'), "compact: true must render collapsed <details>");
+assert.ok(cmpHtml.includes("Building intensity"), "heated_area must render Building intensity card");
+assert.ok(cmpHtml.includes('<button type="button" class="kpi kpi-btn" data-more-info="sensor.heat_total"'), "entity-backed KPI must be semantic button");
+
+// External-stat-only source must NOT emit data-more-info for missing entity
+const extHtml = getHtml(cardGj);
+assert.ok(!extHtml.includes('data-more-info="ext:main"'), "external stat absent from hass.states must not wire more-info");
+
+// Editor heated_area & compact emit checks
+const edV4 = new Editor();
+let emittedV4 = null;
+edV4.addEventListener("config-changed", (ev) => { emittedV4 = ev.detail.config; });
+edV4.setConfig({ language: "en" });
+edV4._emit("heated_area", "145", true);
+assert.equal(emittedV4.heated_area, 145);
+edV4._emit("compact", "true", false, true);
+assert.equal(emittedV4.compact, true);
+edV4._emit("compact", "false", false, true);
+assert.equal(emittedV4.compact, false);
 
 console.log("district-heating-insights-card tests: OK");
