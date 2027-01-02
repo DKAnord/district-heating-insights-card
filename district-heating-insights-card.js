@@ -25,7 +25,6 @@
   const DEFAULT_HDD_BASE = 17;
   const DEFAULT_CONFIG = Object.freeze({
     language: "auto",
-    hdd_base_temp: DEFAULT_HDD_BASE,
     display_unit: "auto",
     outdoor_temp_mode: "local_only",
   });
@@ -4602,7 +4601,7 @@
       this._form = null;
       this._schema = null;
       this._schemaKey = "";
-      this._builtLang = "";
+      this._builtKey = "";
       this._waitHa = false;
       this._lastDatalistSig = "";
     }
@@ -4633,13 +4632,14 @@
     set hass(hass) {
       const first = !this._hass;
       this._hass = hass;
+      const lang = resolveLang(this._config.language, hass?.language);
+      const tempUnit = detectTempUnit(hass);
+      const areaUnit = detectAreaUnit(hass);
+      const uiKey = `${lang}|${tempUnit}|${areaUnit}`;
       if (this._form) {
         this._form.hass = hass;
-        const lang = resolveLang(this._config.language, hass?.language);
-        const tempUnit = detectTempUnit(hass);
-        const areaUnit = detectAreaUnit(hass);
-        if (`${lang}|${tempUnit}|${areaUnit}` !== this._schemaKey) this._render();
-      } else if (first || this._builtLang !== resolveLang(this._config.language, hass?.language)) {
+        if (uiKey !== this._schemaKey) this._render();
+      } else if (first || this._builtKey !== uiKey) {
         this._render();
       } else {
         this._syncDatalists();
@@ -4823,11 +4823,13 @@
 
       if (hasHaForm) {
         const sk = `${lang}|${tempUnit}|${areaUnit}`;
-        if (!this._schema || this._schemaKey !== sk) {
+        const schemaChanged = !this._schema || this._schemaKey !== sk;
+        if (schemaChanged) {
           this._schemaKey = sk;
           this._schema = this._buildHaFormSchema(t, tempUnit, areaUnit);
         }
-        if (!this._form) {
+        const created = !this._form;
+        if (created) {
           this.shadowRoot.innerHTML = `
             <style>
               :host { display: block; color-scheme: light dark; font-family: var(--ha-font-family-body, system-ui, sans-serif); }
@@ -4839,7 +4841,22 @@
             <div class="note" id="dhiPrivacy"></div>
           `;
           const f = document.createElement("ha-form");
-          f.computeLabel = (s) => {
+          f.addEventListener("value-changed", (ev) => {
+            const val = ev?.detail?.value;
+            if (!val || typeof val !== "object") return;
+            const next = { ...this._config };
+            for (const k of ALLOWED_EDITOR_KEYS) {
+              if (!hasOwn(val, k) || val[k] === "" || val[k] === null || val[k] === undefined) delete next[k];
+              else next[k] = val[k];
+            }
+            this._emitConfig(next);
+            this._updateThresholdWarning();
+          });
+          this._form = f;
+          this.shadowRoot.getElementById?.("dhiFormHost")?.appendChild?.(f);
+        }
+        if (created || schemaChanged) {
+          this._form.computeLabel = (s) => {
             const labels = {
               title: t.ed_title,
               language: t.ed_lang,
@@ -4863,7 +4880,7 @@
             };
             return hasOwn(labels, s.name) ? labels[s.name] : s.name;
           };
-          f.computeHelper = (s) => {
+          this._form.computeHelper = (s) => {
             const helpers = {
               hdd_base_temp: t.ed_help_hdd,
               heated_area: fmtTpl(t.ed_help_area, { unit: "kWh", areaUnit }),
@@ -4874,20 +4891,8 @@
             };
             return hasOwn(helpers, s.name) ? helpers[s.name] : "";
           };
-          f.addEventListener("value-changed", (ev) => {
-            const val = ev?.detail?.value;
-            if (!val || typeof val !== "object") return;
-            const next = { ...this._config };
-            for (const k of ALLOWED_EDITOR_KEYS) {
-              if (!hasOwn(val, k) || val[k] === "" || val[k] === null || val[k] === undefined) delete next[k];
-              else next[k] = val[k];
-            }
-            this._emitConfig(next);
-            this._updateThresholdWarning();
-          });
-          this._form = f;
-          this.shadowRoot.getElementById?.("dhiFormHost")?.appendChild?.(f);
         }
+        this._builtKey = "";
         if (this._form.schema !== this._schema) this._form.schema = this._schema;
         this._form.data = { ...this._config };
         if (this._hass) this._form.hass = this._hass;
@@ -4900,9 +4905,10 @@
       // Upgraded standalone HTML fallback editor (for probes, tests, and before ha-form loads)
       this._form = null;
       this._schema = null;
-      if (this._builtLang !== lang) {
+      const uiKey = `${lang}|${tempUnit}|${areaUnit}`;
+      if (this._builtKey !== uiKey) {
         const activeId = this.shadowRoot.activeElement?.id || null;
-        this._builtLang = lang;
+        this._builtKey = uiKey;
         this._lastDatalistSig = "";
         const hddPlaceholder = tempUnit === "°F" ? "63" : String(DEFAULT_HDD_BASE);
         this.shadowRoot.innerHTML = `
