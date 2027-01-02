@@ -606,6 +606,15 @@ assert.equal("title" in emitted, false);
 ed.setConfig({ language: "de" });
 assert.ok(ed.shadowRoot.innerHTML.includes("Heizgrenztemperatur"), "fallback editor re-renders on language change");
 
+// Fallback editor must rebuild when imperial units arrive via hass even when language is unchanged
+const edImp = new Editor();
+edImp.setConfig({ language: "en" });
+assert.ok(edImp.shadowRoot.innerHTML.includes("(°C)") && edImp.shadowRoot.innerHTML.includes("(m²)"));
+edImp.hass = { language: "en", config: { unit_system: { temperature: "°F", length: "mi" } }, states: {} };
+assert.ok(edImp.shadowRoot.innerHTML.includes("(°F)"), "fallback editor must update to °F when hass arrives");
+assert.ok(edImp.shadowRoot.innerHTML.includes("(ft²)"), "fallback editor must update to ft² when hass arrives");
+assert.ok(edImp.shadowRoot.innerHTML.includes('min="40"') && edImp.shadowRoot.innerHTML.includes('placeholder="63"'));
+
 // Register mock ha-form and verify auto-upgrade
 class MockHaForm extends FakeHTMLElement {}
 ctx.customElements.define("ha-form", MockHaForm);
@@ -777,5 +786,49 @@ edV4._emit("compact", "true", false, true);
 assert.equal(emittedV4.compact, true);
 edV4._emit("compact", "false", false, true);
 assert.equal(emittedV4.compact, false);
+
+// 19) <ha-form> label/helper reactivity & imperial °F default hdd_base_temp
+const edHaDyn = new Editor();
+edHaDyn.setConfig({});
+assert.ok(edHaDyn._form.computeLabel({ name: "hdd_base_temp" }).includes("°C"));
+edHaDyn.hass = { language: "en", config: { unit_system: { temperature: "°F", length: "mi" } }, states: {} };
+assert.ok(edHaDyn._form.computeLabel({ name: "hdd_base_temp" }).includes("°F"), "ha-form computeLabel must update to °F on hass");
+assert.ok(edHaDyn._form.computeLabel({ name: "heated_area" }).includes("ft²"), "ha-form computeLabel must update to ft² on hass");
+assert.ok(edHaDyn._form.computeHelper({ name: "heated_area" }).includes("ft²"), "ha-form computeHelper must update to ft² on hass");
+edHaDyn.setConfig({ language: "da" });
+assert.equal(edHaDyn._form.computeLabel({ name: "title" }), "Korttitel", "ha-form computeLabel must update on language change");
+assert.ok(edHaDyn._form.computeLabel({ name: "hdd_base_temp" }).includes("Basistemperatur") && edHaDyn._form.computeLabel({ name: "hdd_base_temp" }).includes("°F"));
+
+const cardImperial = new Card();
+cardImperial.setConfig({ language: "en" });
+assert.equal("hdd_base_temp" in cardImperial._config, false, "default config must not inject Celsius hdd_base_temp");
+cardImperial.hass = {
+  language: "en",
+  config: { currency: "USD", time_zone: "UTC", unit_system: { temperature: "°F", length: "mi" } },
+  states: {
+    "sensor.outdoor_temp": { state: "41", attributes: { device_class: "temperature", unit_of_measurement: "°F" } },
+  },
+  callWS: async (msg) => {
+    if (msg.type === "energy/get_prefs") return { sources: [{ resource: "heat", stat_energy_from: "heat:imp" }], fixed_costs: [] };
+    if (msg.type === "energy/info") return { cost_sensors: {} };
+    if (msg.type === "recorder/list_statistic_ids") {
+      return msg.statistic_type === "mean" ? [{ statistic_id: "sensor.outdoor_temp", unit_class: "temperature" }] : [];
+    }
+    if (msg.type === "recorder/statistics_during_period") {
+      return {
+        "heat:imp": recentSeries.map((p) => ({ start: p.start, change: p.kwh })),
+        "sensor.outdoor_temp": recentSeries.map((p) => ({ start: p.start, mean: p.temp })),
+      };
+    }
+    return {};
+  },
+};
+await new Promise((r) => setTimeout(r, 30));
+const impHtml = getHtml(cardImperial);
+assert.ok(impHtml.includes("100 W/K"), "imperial °F card with default config must compute 100 W/K (not treat 17 as 17 °F)");
+assert.ok(!impHtml.includes("Collecting cool days"));
+cardImperial.setConfig({ language: "en", hdd_base_temp: 63 });
+await new Promise((r) => setTimeout(r, 20));
+assert.ok(getHtml(cardImperial).includes("100 W/K"), "explicit °F hdd_base_temp: 63 must compute 100 W/K");
 
 console.log("district-heating-insights-card tests: OK");
